@@ -57,22 +57,6 @@ export type StakeAccount = {
 /** The Wallet's Stake accounts and the epoch they are judged against. */
 export type Staking = { epoch: bigint; accounts: StakeAccount[] }
 
-/** One instruction of a `jsonParsed` transaction: parsed when the RPC knows its program. */
-export type RpcInstruction = {
-  programId: string
-  parsed?: { type?: string; info?: Record<string, unknown> }
-}
-
-/** A transaction as `getTransaction` answers it with `jsonParsed`; the parts the models read. */
-export type RpcTransaction = {
-  blockTime: number | null
-  meta: { err: unknown; innerInstructions?: { index: number; instructions: RpcInstruction[] }[] }
-  transaction: { signatures: string[]; message: { instructions: RpcInstruction[] } }
-}
-
-/** One entry of `getSignaturesForAddress`, newest first. */
-export type SignatureInfo = { signature: string; blockTime: number | null; failed: boolean }
-
 type ParsedAccount = {
   executable?: unknown
   lamports?: unknown
@@ -123,6 +107,57 @@ function toFacts(account: unknown): AccountFacts | null {
   return { owner, permanentDelegate: typeof delegate === 'string' ? delegate : null }
 }
 
+/** One of the Wallet's latest transactions, as `getSignaturesForAddress` lists it. */
+export type Signature = {
+  signature: string
+  /** Unix seconds; null when the RPC does not know. */
+  at: number | null
+  failed: boolean
+}
+
+/** A token balance before or after a transaction. */
+export type TokenBalance = {
+  /** Into `accounts`. */
+  accountIndex: number
+  mint: string
+  owner: string | null
+  /** Base units (ADR 0007). */
+  amount: bigint
+  decimals: number
+}
+
+/** One instruction, top-level or inner; `type` and `info` only when the RPC could parse it. */
+export type Instruction = {
+  programId: string
+  program: string | null
+  type: string | null
+  info: Readonly<Record<string, unknown>> | null
+}
+
+/** A transaction in plain values, from `getTransaction` with `jsonParsed` (ADR 0015). */
+export type Transaction = {
+  signature: string
+  /** Unix seconds; null when the RPC does not know. */
+  at: number | null
+  failed: boolean
+  /** The Network fee in lamports, paid by `accounts[0]`. */
+  fee: bigint
+  /** Every account the transaction names, the fee payer first. */
+  accounts: string[]
+  /** Lamports, by account index. */
+  preBalances: bigint[]
+  postBalances: bigint[]
+  preTokenBalances: TokenBalance[]
+  postTokenBalances: TokenBalance[]
+  /** Each top-level instruction followed by its inner ones. */
+  instructions: Instruction[]
+}
+
+/** The latest signatures to read: Activity shows 10 at most (ADR 0015). */
+export const SIGNATURES = 10
+/** The proxy refuses batches over 5 calls (ADR 0008). */
+const BATCH = 5
+
 export type SolanaReader = {
   /** What the address is, before anything else is read. */
   classify(address: string): Promise<AccountKind>
@@ -134,12 +169,15 @@ export type SolanaReader = {
   readAccountFacts(addresses: readonly string[]): Promise<Map<string, AccountFacts | null>>
   /** Collectible names by mint, from DAS `getAssetBatch`; unknown ones left out. */
   readCollectibleNames(mints: readonly string[]): Promise<Map<string, string>>
-  /** An address's latest signatures, newest first. */
-  readSignatures(address: string, limit: number): Promise<SignatureInfo[]>
-  /** One transaction in `jsonParsed`, or null when the RPC no longer has it. */
-  readTransaction(signature: string): Promise<RpcTransaction | null>
   /** The Stake accounts the Wallet is the withdrawer of, and the current epoch. */
   readStaking(owner: string): Promise<Staking>
+  /**
+   * An address's latest signatures, newest first: the Wallet's for Activity, or a Token account's
+   * to date a Permission. 10 unless asked for fewer.
+   */
+  readSignatures(address: string, limit?: number): Promise<Signature[]>
+  /** Those transactions only, in the order asked, at most 5 to a request. */
+  readTransactions(signatures: string[]): Promise<Transaction[]>
 }
 
 export class RpcError extends Error {}
@@ -233,20 +271,123 @@ function toStakeAccount(entry: ParsedStakeAccount): StakeAccount {
   }
 }
 
+type RawInstruction = {
+  programId?: unknown
+  program?: unknown
+  parsed?: { type?: unknown; info?: unknown } | string
+}
+
+type RawTokenBalance = {
+  accountIndex?: unknown
+  mint?: unknown
+  owner?: unknown
+  uiTokenAmount?: { amount?: unknown; decimals?: unknown }
+}
+
+type RawTransaction = {
+  blockTime?: unknown
+  meta?: {
+    err?: unknown
+    fee?: unknown
+    preBalances?: unknown[]
+    postBalances?: unknown[]
+    preTokenBalances?: RawTokenBalance[]
+    postTokenBalances?: RawTokenBalance[]
+    innerInstructions?: { index?: unknown; instructions?: RawInstruction[] }[]
+  } | null
+  transaction?: {
+    signatures?: unknown[]
+    message?: { accountKeys?: ({ pubkey?: unknown } | string)[]; instructions?: RawInstruction[] }
+  }
+}
+
+function toInstruction(raw: RawInstruction): Instruction {
+  const parsed = typeof raw.parsed === 'object' && raw.parsed !== null ? raw.parsed : null
+  return {
+    programId: String(raw.programId ?? ''),
+    program: typeof raw.program === 'string' ? raw.program : null,
+    type: typeof parsed?.type === 'string' ? parsed.type : null,
+    info:
+      typeof parsed?.info === 'object' && parsed.info !== null
+        ? (parsed.info as Record<string, unknown>)
+        : null,
+  }
+}
+
+function toTokenBalance(raw: RawTokenBalance): TokenBalance {
+  if (typeof raw.accountIndex !== 'number' || typeof raw.mint !== 'string')
+    throw new RpcError('Not a token balance')
+  return {
+    accountIndex: raw.accountIndex,
+    mint: raw.mint,
+    owner: typeof raw.owner === 'string' ? raw.owner : null,
+    amount: toBigint(raw.uiTokenAmount?.amount),
+    decimals: Number(raw.uiTokenAmount?.decimals ?? 0),
+  }
+}
+
+/** A `getTransaction` answer (`jsonParsed`) in plain values; also how tests read a Capture. */
+export function toTransaction(signature: string, raw: RawTransaction | null): Transaction {
+  const meta = raw?.meta
+  const message = raw?.transaction?.message
+  if (!meta || !message) throw new RpcError('No transaction answer')
+  const inner = new Map<number, RawInstruction[]>()
+  for (const group of meta.innerInstructions ?? [])
+    if (typeof group.index === 'number') inner.set(group.index, group.instructions ?? [])
+  return {
+    signature,
+    at: typeof raw.blockTime === 'number' ? raw.blockTime : null,
+    failed: meta.err !== null && meta.err !== undefined,
+    fee: toBigint(meta.fee),
+    accounts: (message.accountKeys ?? []).map((key) =>
+      String(typeof key === 'string' ? key : key.pubkey),
+    ),
+    preBalances: (meta.preBalances ?? []).map(toBigint),
+    postBalances: (meta.postBalances ?? []).map(toBigint),
+    preTokenBalances: (meta.preTokenBalances ?? []).map(toTokenBalance),
+    postTokenBalances: (meta.postTokenBalances ?? []).map(toTokenBalance),
+    instructions: (message.instructions ?? []).flatMap((top, index) => [
+      toInstruction(top),
+      ...(inner.get(index) ?? []).map(toInstruction),
+    ]),
+  }
+}
+
 export function createSolanaReader(options: SolanaReaderOptions): SolanaReader {
   let nextId = 1
 
-  async function call(method: string, params: unknown[] | object): Promise<unknown> {
+  type Answer = { id?: unknown; result?: unknown; error?: unknown }
+
+  async function send(body: unknown): Promise<unknown> {
     const response = await options.fetch(options.endpoint, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: nextId++, method, params }),
+      body: JSON.stringify(body),
     })
     if (!response.ok) throw new RpcError(`The proxy answered ${response.status}`)
-    const answer = parseRpcJson(await response.text()) as { result?: unknown; error?: unknown }
-    if (answer.error !== undefined || answer.result === undefined)
+    return parseRpcJson(await response.text())
+  }
+
+  const resultOf = (method: string, answer: Answer | undefined) => {
+    if (!answer || answer.error !== undefined || answer.result === undefined)
       throw new RpcError(`${method} failed`)
     return answer.result
+  }
+
+  async function call(method: string, params: unknown[] | object): Promise<unknown> {
+    return resultOf(
+      method,
+      (await send({ jsonrpc: '2.0', id: nextId++, method, params })) as Answer,
+    )
+  }
+
+  /** Calls in one JSON-RPC batch; results in the order of the calls. */
+  async function batch(method: string, paramsList: unknown[][]): Promise<unknown[]> {
+    const calls = paramsList.map((params) => ({ jsonrpc: '2.0', id: nextId++, method, params }))
+    const answers = await send(calls)
+    if (!Array.isArray(answers)) throw new RpcError(`${method} failed`)
+    const byId = new Map((answers as Answer[]).map((a) => [a.id, a]))
+    return calls.map((c) => resultOf(method, byId.get(c.id)))
   }
 
   return {
@@ -311,7 +452,7 @@ export function createSolanaReader(options: SolanaReaderOptions): SolanaReader {
       }
       return names
     },
-    async readSignatures(address, limit) {
+    async readSignatures(address, limit = SIGNATURES) {
       const result = await call('getSignaturesForAddress', [
         address,
         { limit, commitment: 'confirmed' },
@@ -322,18 +463,11 @@ export function createSolanaReader(options: SolanaReaderOptions): SolanaReader {
           if (typeof entry.signature !== 'string') throw new RpcError('Not a signature')
           return {
             signature: entry.signature,
-            blockTime: typeof entry.blockTime === 'number' ? entry.blockTime : null,
+            at: typeof entry.blockTime === 'number' ? entry.blockTime : null,
             failed: entry.err !== null && entry.err !== undefined,
           }
         },
       )
-    },
-    async readTransaction(signature) {
-      const result = await call('getTransaction', [
-        signature,
-        { encoding: 'jsonParsed', maxSupportedTransactionVersion: 0, commitment: 'confirmed' },
-      ])
-      return (result ?? null) as RpcTransaction | null
     },
     async readStaking(owner) {
       // The proxy allows getProgramAccounts on the Stake program only with exactly these filters:
@@ -354,6 +488,24 @@ export function createSolanaReader(options: SolanaReaderOptions): SolanaReader {
         epoch: toBigint((epochInfo as { epoch?: unknown }).epoch),
         accounts: (accounts as ParsedStakeAccount[]).map(toStakeAccount),
       }
+    },
+    async readTransactions(signatures) {
+      const config = {
+        encoding: 'jsonParsed',
+        maxSupportedTransactionVersion: 0,
+        commitment: 'confirmed',
+      }
+      const read = await Promise.all(
+        chunks(signatures, BATCH).map((chunk) =>
+          batch(
+            'getTransaction',
+            chunk.map((s) => [s, config]),
+          ),
+        ),
+      )
+      return read
+        .flat()
+        .map((raw, i) => toTransaction(signatures[i]!, raw as RawTransaction | null))
     },
   }
 }

@@ -1,6 +1,8 @@
 import { Button } from '@ui-sdk/react/button'
+import type { Activity as ActivityFlow } from '../flow/activity.ts'
 import { notice, shortAddress, wallet as words } from '../copy.ts'
 import type { LookupState, NotAWallet, Permission } from '../flow/lookup.ts'
+import { Activity } from './Activity.tsx'
 import { AddressField } from './AddressField.tsx'
 import { cn } from './cn.ts'
 import { Holdings } from './Holdings.tsx'
@@ -76,6 +78,7 @@ const NO_APPROVALS: ReadonlyMap<string, never> = new Map<string, never>()
 
 export function WalletView({
   state,
+  activity,
   canTakeBack,
   onLookUp,
   onRefresh,
@@ -83,6 +86,7 @@ export function WalletView({
   onTakeBack,
 }: {
   state: Shown
+  activity: ActivityFlow
   /** The Connected wallet is on screen, so its Permissions can be taken back. */
   canTakeBack: boolean
   onLookUp: (input: string) => void
@@ -148,6 +152,7 @@ export function WalletView({
               <WordsCard />
             </div>
           </div>
+          <Activity activity={activity} />
         </>
       )}
     </div>

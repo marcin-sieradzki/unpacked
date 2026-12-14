@@ -1,6 +1,7 @@
 import { Button } from '@ui-sdk/react/button'
 import { useState, useSyncExternalStore } from 'react'
 import { mine, shortAddress } from '../copy.ts'
+import type { Activity } from '../flow/activity.ts'
 import { onScreen, type Connection } from '../flow/connection.ts'
 import type { Lookup } from '../flow/lookup.ts'
 import { ConnectDialog } from './ConnectDialog.tsx'
@@ -12,6 +13,7 @@ import { WalletView } from './WalletView.tsx'
 export function App({
   lookup,
   connection,
+  activity,
   demo,
   onLookUp,
   onDemo,
@@ -19,6 +21,7 @@ export function App({
 }: {
   lookup: Lookup
   connection: Connection
+  activity: Activity
   /** While the Demo wallet is on screen: the date its prices come from. */
   demo: { pricesFrom: string } | null
   onLookUp: (input: string) => void
@@ -83,6 +86,7 @@ export function App({
         {shown ? (
           <WalletView
             state={shown}
+            activity={activity}
             canTakeBack={onScreen(state, wallet) === 'connected'}
             onLookUp={lookUp}
             onRefresh={() => void lookup.refresh()}

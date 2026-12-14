@@ -11,8 +11,8 @@ import {
   type AccessFacts,
   type AccountFacts,
   type KnownDelegate,
-  type RpcTransaction,
-  type SignatureInfo,
+  type Signature,
+  type Transaction,
   type AccountKind,
   type PriceStatus,
   type Staking,
@@ -33,14 +33,14 @@ export type {
   Steadiness,
   WalletPicture,
 } from '../model/wallet.ts'
-export type { AccountKind, RpcTransaction, Staking, TokenAccount, TokenInfo }
+export type { AccountKind, Signature, Staking, TokenAccount, TokenInfo, Transaction }
 
 /** What Permissions need from the Solana reader (ADRs 0004, 0015). */
 export type PermissionReads = {
   readAccountFacts(addresses: readonly string[]): Promise<Map<string, AccountFacts | null>>
   readCollectibleNames(mints: readonly string[]): Promise<Map<string, string>>
-  readSignatures(address: string, limit: number): Promise<SignatureInfo[]>
-  readTransaction(signature: string): Promise<RpcTransaction | null>
+  readSignatures(address: string, limit: number): Promise<Signature[]>
+  readTransactions(signatures: string[]): Promise<Transaction[]>
 }
 
 /** When a Permission was given, found lazily: looking, found (ms since 1970) or not found. */
@@ -83,6 +83,10 @@ export type LookupState =
       kind: 'loaded'
       address: string
       wallet: WalletPicture
+      /** The Snapshot's Token accounts. */
+      accounts: TokenAccount[]
+      /** Token info from Jupiter so far, by mint; it fills in as chunks land (ADR 0016). */
+      tokens: ReadonlyMap<string, TokenInfo>
       /** When the Snapshot was read, in ms since 1970. */
       checkedAt: number
       /** A Refresh is reading; the last Snapshot stays on screen meanwhile. */
@@ -192,7 +196,16 @@ export function createLookup(deps: {
     const show = () => {
       if (ticket !== latest) return
       const wallet = unpackWallet({ lamports, accounts, tokens, prices, access, staking })
-      store.set({ kind: 'loaded', address, wallet, checkedAt, refreshing: false, approvals })
+      store.set({
+        kind: 'loaded',
+        address,
+        wallet,
+        accounts,
+        tokens: new Map(tokens),
+        checkedAt,
+        refreshing: false,
+        approvals,
+      })
     }
     show()
     await Promise.all([
@@ -237,7 +250,8 @@ export function createLookup(deps: {
       // One at a time, newest first: the latest Approve for this Delegate is the one that holds.
       for (const { signature, failed } of signatures.slice(0, APPROVAL_READS)) {
         if (failed) continue
-        at = approvalTime(await reader.readTransaction(signature), permission)
+        const [transaction] = await reader.readTransactions([signature])
+        at = approvalTime(transaction, permission)
         if (at !== null || ticket !== latest) break
       }
     } catch {

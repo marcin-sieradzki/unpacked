@@ -11,6 +11,7 @@ export function Root({ mode }: { mode: Mode }) {
       key={current.kind}
       lookup={current.flows.lookup}
       connection={current.flows.connection}
+      activity={current.flows.activity}
       demo={current.kind === 'demo' ? { pricesFrom: current.pricesFrom } : null}
       onLookUp={(input) => void mode.lookUp(input)}
       onDemo={() => void mode.enterDemo()}

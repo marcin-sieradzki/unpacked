@@ -6,6 +6,7 @@ import { DEMO_EXAMPLE_DELEGATES, DEMO_KNOWN_DELEGATES } from './adapters/demo-sn
 import { createDemoTokens, DEMO_PRICES_FROM } from './adapters/demo-tokens.ts'
 import { createDemoWalletPort } from './adapters/demo-wallet.ts'
 import { createSolanaReader } from './adapters/solana-reader.ts'
+import { createActivity } from './flow/activity.ts'
 import { createConnection } from './flow/connection.ts'
 import { createLookup } from './flow/lookup.ts'
 import type { DemoFlows } from './flow/mode.ts'
@@ -32,5 +33,6 @@ export function createDemoFlows(
     },
   })
   const connection = createConnection({ port: createDemoWalletPort(), lookup })
-  return { lookup, connection, pricesFrom: DEMO_PRICES_FROM }
+  const activity = createActivity({ reader, lookup })
+  return { lookup, connection, activity, pricesFrom: DEMO_PRICES_FROM }
 }

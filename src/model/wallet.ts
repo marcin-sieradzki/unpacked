@@ -17,7 +17,7 @@ import { findPermissions, isCollectible, type AccessFacts, type Permission } fro
 import { stakeStateOf, validatorName, type StakeState } from './staking.ts'
 
 export type { AccountKind, StakeAccount, StakeState, Staking, TokenInfo, TokenAccount, Steadiness }
-export type { AccountFacts, RpcTransaction, SignatureInfo } from '../adapters/solana-reader.ts'
+export type { AccountFacts, Signature, Transaction } from '../adapters/solana-reader.ts'
 export type { AccessFacts, KnownDelegate, Permission, PermissionLevel } from './permissions.ts'
 export { collectiblesToName, delegatesToRead, permanentMintsToRead } from './permissions.ts'
 

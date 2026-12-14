@@ -11,11 +11,17 @@ import program from '../../fixtures/rpc/getAccountInfo.program.json'
 import tokenAccount from '../../fixtures/rpc/getAccountInfo.token-account.json'
 import assetBatch from '../../fixtures/rpc/getAssetBatch.json'
 import multipleAccounts from '../../fixtures/rpc/getMultipleAccounts.json'
-import signatures from '../../fixtures/rpc/getSignaturesForAddress.json'
+import tokenAccountSignatures from '../../fixtures/rpc/getSignaturesForAddress.token-account.json'
 import approveTx from '../../fixtures/rpc/getTransaction.json'
 import epochInfo from '../../fixtures/rpc/getEpochInfo.json'
 import stakeAccounts from '../../fixtures/rpc/getProgramAccounts.json'
 import noStakeAccounts from '../../fixtures/rpc/getProgramAccounts.empty.json'
+import signatures from '../../fixtures/rpc/getSignaturesForAddress.json'
+import approve from '../../fixtures/rpc/getTransaction.approve.json'
+import failed from '../../fixtures/rpc/getTransaction.failed.json'
+import sent from '../../fixtures/rpc/getTransaction.sent.json'
+import stake from '../../fixtures/rpc/getTransaction.stake.json'
+import swap from '../../fixtures/rpc/getTransaction.swap.json'
 import { createSolanaReader } from './solana-reader.ts'
 
 const WALLET = '7Fq3dGMdXn4LZfh1WnNwmrSQaNt6Fb3JYm1CQKxNpVrB'
@@ -274,30 +280,33 @@ describe('Solana reader: Delegates, mints and Collectibles for Permissions (ADR 
     })
   })
 
-  it('reads a Token account’s latest signatures and one transaction in jsonParsed', async () => {
+  it('reads a Token account’s latest signatures and one transaction, to date a Permission', async () => {
     const JUP_ACCOUNT = '5BDL678nQEUdSATkusHwmti7i8u7DPszhjHjXB9qeQoK'
-    const sigs = fakeRpc(signatures)
+    const sigs = fakeRpc(tokenAccountSignatures)
     const reader = createSolanaReader({ endpoint: '/api/rpc', fetch: sigs.fetch })
     const list = await reader.readSignatures(JUP_ACCOUNT, 10)
     expect(list).toEqual([
-      { signature: signatures.result[0]!.signature, blockTime: 1_794_560_820, failed: false },
+      { signature: tokenAccountSignatures.result[0]!.signature, at: 1_794_560_820, failed: false },
     ])
     expect(sigs.requests[0]?.body).toMatchObject({
       method: 'getSignaturesForAddress',
       params: [JUP_ACCOUNT, { limit: 10, commitment: 'confirmed' }],
     })
 
-    const tx = fakeRpc(approveTx)
+    // A fresh reader's first call has id 1, as the Capture answers.
+    const tx = fakeRpc([approveTx])
     const txReader = createSolanaReader({ endpoint: '/api/rpc', fetch: tx.fetch })
-    const read = await txReader.readTransaction(list[0]!.signature)
-    expect(read?.transaction.message.instructions[0]?.parsed?.type).toBe('approve')
-    expect(tx.requests[0]?.body).toMatchObject({
-      method: 'getTransaction',
-      params: [
-        list[0]!.signature,
-        { encoding: 'jsonParsed', maxSupportedTransactionVersion: 0, commitment: 'confirmed' },
-      ],
-    })
+    const [read] = await txReader.readTransactions([list[0]!.signature])
+    expect(read?.instructions[0]?.type).toBe('approve')
+    expect(tx.requests[0]?.body).toMatchObject([
+      {
+        method: 'getTransaction',
+        params: [
+          list[0]!.signature,
+          { encoding: 'jsonParsed', maxSupportedTransactionVersion: 0, commitment: 'confirmed' },
+        ],
+      },
+    ])
   })
 })
 
@@ -376,5 +385,109 @@ describe('Solana reader: Stake accounts', () => {
     await expect(
       createSolanaReader({ endpoint: '/api/rpc', fetch: fakeRpc(error).fetch }).readStaking(WALLET),
     ).rejects.toThrow()
+  })
+})
+
+describe('Solana reader: Activity, bounded (ADR 0015)', () => {
+  /** Answers each call in a request (one call or a batch) from the Captures, by method. */
+  function activityRpc() {
+    const requests: { method: string; params: unknown[] }[][] = []
+    const transactions = new Map(
+      [swap, approve, failed, stake, sent].map((t) => [
+        (t.result as { transaction: { signatures: string[] } }).transaction.signatures[0]!,
+        t.result,
+      ]),
+    )
+    const fetch = async (_url: string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as
+        | { id: number; method: string; params: unknown[] }
+        | { id: number; method: string; params: unknown[] }[]
+      const calls = Array.isArray(body) ? body : [body]
+      requests.push(calls.map(({ method, params }) => ({ method, params })))
+      const answers = calls.map((call) => ({
+        jsonrpc: '2.0',
+        id: call.id,
+        result:
+          call.method === 'getSignaturesForAddress'
+            ? signatures.result
+            : (transactions.get(call.params[0] as string) ?? null),
+      }))
+      return Response.json(Array.isArray(body) ? answers : answers[0])
+    }
+    return { fetch, requests }
+  }
+
+  it('reads the 10 latest signatures, with when and whether each failed', async () => {
+    const { fetch, requests } = activityRpc()
+    const list = await createSolanaReader({ endpoint: '/api/rpc', fetch }).readSignatures(WALLET)
+    expect(requests).toEqual([
+      [
+        {
+          method: 'getSignaturesForAddress',
+          params: [WALLET, { limit: 10, commitment: 'confirmed' }],
+        },
+      ],
+    ])
+    expect(list).toHaveLength(10)
+    expect(list[0]).toEqual({
+      signature:
+        '41DkV2NpJL8Leo1QA7MEYbAqx1f6G2DBbAA1JY33LRbW5TaAWztH3akh5gdxQuCA8sgvtmpoYF9AZ79pPnRbQLFG',
+      at: Date.UTC(2026, 11, 14, 13, 42) / 1000,
+      failed: false,
+    })
+    expect(list.filter((s) => s.failed)).toHaveLength(1)
+  })
+
+  it('reads only the transactions asked for, jsonParsed, at most 5 to a request', async () => {
+    const { fetch, requests } = activityRpc()
+    const reader = createSolanaReader({ endpoint: '/api/rpc', fetch })
+    const asked = [swap, approve, failed, stake, sent, swap].map(
+      (t) => (t.result as { transaction: { signatures: string[] } }).transaction.signatures[0]!,
+    )
+    const read = await reader.readTransactions(asked)
+    expect(requests.map((r) => r.length)).toEqual([5, 1])
+    expect(requests.flat()[0]).toEqual({
+      method: 'getTransaction',
+      params: [
+        asked[0],
+        { encoding: 'jsonParsed', maxSupportedTransactionVersion: 0, commitment: 'confirmed' },
+      ],
+    })
+    expect(read.map((t) => t.signature)).toEqual(asked)
+  })
+
+  it('turns a transaction into plain values: fee, balances in bigint, every instruction', async () => {
+    const { fetch } = activityRpc()
+    const [tx] = await createSolanaReader({ endpoint: '/api/rpc', fetch }).readTransactions([
+      (swap.result as { transaction: { signatures: string[] } }).transaction.signatures[0]!,
+    ])
+    expect(tx).toMatchObject({
+      at: Date.UTC(2026, 11, 14, 13, 42) / 1000,
+      failed: false,
+      fee: 85_000n,
+    })
+    expect(tx!.accounts[0]).toBe(WALLET)
+    expect(tx!.preBalances[0]! - tx!.postBalances[0]!).toBe(2_500_085_000n)
+    expect(tx!.postTokenBalances[0]).toEqual({
+      accountIndex: 1,
+      mint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+      owner: WALLET,
+      amount: 1_840_000_000n,
+      decimals: 6,
+    })
+    // Three top-level instructions, then the two inner ones of the swap.
+    expect(tx!.instructions.map((i) => i.type)).toEqual([null, null, null, 'transfer', 'transfer'])
+    expect(tx!.instructions[4]).toMatchObject({
+      program: 'spl-token',
+      info: { amount: '391000000' },
+    })
+  })
+
+  it('reads a failed transaction as failed', async () => {
+    const { fetch } = activityRpc()
+    const [tx] = await createSolanaReader({ endpoint: '/api/rpc', fetch }).readTransactions([
+      (failed.result as { transaction: { signatures: string[] } }).transaction.signatures[0]!,
+    ])
+    expect(tx).toMatchObject({ failed: true, fee: 45_000n })
   })
 })

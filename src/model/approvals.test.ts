@@ -2,7 +2,7 @@
 // the Token account's transactions, inner instructions included (ADRs 0004, 0015).
 import { describe, expect, it } from 'vitest'
 import capture from '../../fixtures/rpc/getTransaction.approve-inner.json'
-import type { RpcTransaction } from '../adapters/solana-reader.ts'
+import { toTransaction, type Transaction } from '../adapters/solana-reader.ts'
 import { approvalTime } from './approvals.ts'
 
 const USDC_ACCOUNT = 'DEdycSZFZrJRxDP4sSpJ8W58hF4uUbRkaDVCdDCVRtXQ'
@@ -11,15 +11,15 @@ const JUP_ACCOUNT = 'H3zAaEW4SuqkrBEqvKftdvRsHuTEpHTWLTazXzj7duEE'
 const OTHER = '6dKA8RPEi71bnpTAyYfhrTk3hwuNYmk36sTPot1bnpQD'
 const TOKEN_2022 = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PE6Ka8sbHw9NA3t'
 
-const inner = capture.result as unknown as RpcTransaction
+const inner = toTransaction('inner', capture.result as Parameters<typeof toTransaction>[1])
 
-/** A transaction with one top-level instruction, in the RPC's jsonParsed shape. */
-function outer(instruction: unknown, err: unknown = null): RpcTransaction {
-  return {
+/** A transaction with one top-level instruction, as the Solana reader gives it. */
+function outer(instruction: unknown, err: unknown = null): Transaction {
+  return toTransaction('sig', {
     blockTime: 1_795_884_420,
-    meta: { err, innerInstructions: [] },
-    transaction: { signatures: ['sig'], message: { instructions: [instruction] } },
-  } as unknown as RpcTransaction
+    meta: { err, fee: 5000, innerInstructions: [] },
+    transaction: { signatures: ['sig'], message: { instructions: [instruction as object] } },
+  })
 }
 
 const approve = (type: string, info: Record<string, unknown>, programId = TOKEN_2022) => ({

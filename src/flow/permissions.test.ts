@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest'
 import {
   createLookup,
   type PermissionReads,
-  type RpcTransaction,
   type TokenAccount,
+  type Transaction,
 } from './lookup.ts'
 
 const WALLET = '7Fq3dGMdXn4LZfh1WnNwmrSQaNt6Fb3JYm1CQKxNpVrB'
@@ -47,23 +47,25 @@ const accounts: TokenAccount[] = [
   },
 ]
 
-/** A transaction that approved `delegate` on `source` at `blockTime`, or did something else. */
-const tx = (blockTime: number, approve?: { source: string; delegate: string }): RpcTransaction => ({
-  blockTime,
-  meta: { err: null, innerInstructions: [] },
-  transaction: {
-    signatures: [`sig${blockTime}`],
-    message: {
-      instructions: [
-        approve
-          ? { programId: TOKEN, parsed: { type: 'approve', info: approve } }
-          : { programId: TOKEN, parsed: { type: 'transfer', info: {} } },
-      ],
-    },
-  },
+/** A transaction that approved `delegate` on `source` at `at`, or did something else. */
+const tx = (at: number, approve?: { source: string; delegate: string }): Transaction => ({
+  signature: `sig${at}`,
+  at,
+  failed: false,
+  fee: 5000n,
+  accounts: [WALLET],
+  preBalances: [],
+  postBalances: [],
+  preTokenBalances: [],
+  postTokenBalances: [],
+  instructions: [
+    approve
+      ? { programId: TOKEN, program: 'spl-token', type: 'approve', info: approve }
+      : { programId: TOKEN, program: 'spl-token', type: 'transfer', info: {} },
+  ],
 })
 
-function setup(reads: Partial<PermissionReads> = {}, history: RpcTransaction[] = []) {
+function setup(reads: Partial<PermissionReads> = {}, history: Transaction[] = []) {
   const calls: string[] = []
   const reader: PermissionReads = {
     async readAccountFacts(addresses) {
@@ -80,15 +82,11 @@ function setup(reads: Partial<PermissionReads> = {}, history: RpcTransaction[] =
     },
     async readSignatures(address, limit) {
       calls.push(`signatures ${address} ${limit}`)
-      return history.map((t) => ({
-        signature: t.transaction.signatures[0]!,
-        blockTime: t.blockTime,
-        failed: false,
-      }))
+      return history.map((t) => ({ signature: t.signature, at: t.at, failed: false }))
     },
-    async readTransaction(signature) {
-      calls.push(`transaction ${signature}`)
-      return history.find((t) => t.transaction.signatures[0] === signature) ?? null
+    async readTransactions(signatures) {
+      for (const signature of signatures) calls.push(`transaction ${signature}`)
+      return history.filter((t) => signatures.includes(t.signature))
     },
     ...reads,
   }
