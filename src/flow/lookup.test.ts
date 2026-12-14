@@ -3,6 +3,7 @@ import {
   createLookup,
   type AccountKind,
   type LookupState,
+  type Staking,
   type TokenAccount,
   type TokenInfo,
   type TokenReads,
@@ -57,11 +58,13 @@ function setup(
   {
     tokens = fakeTokens().tokens,
     readTokenAccounts = async (): Promise<TokenAccount[]> => [usdcAccount],
+    readStaking = async (): Promise<Staking> => ({ epoch: 768n, accounts: [] }),
     clock = { now: 1_000_000 },
   } = {},
 ) {
   const reads: string[] = []
   const tokenReads: string[] = []
+  const stakeReads: string[] = []
   const location = { hash }
   const lookup = createLookup({
     reader: {
@@ -73,6 +76,10 @@ function setup(
         tokenReads.push(owner)
         return readTokenAccounts()
       },
+      readStaking: (owner) => {
+        stakeReads.push(owner)
+        return readStaking()
+      },
     },
     tokens,
     hash: { read: () => location.hash, write: (value) => (location.hash = value) },
@@ -80,7 +87,7 @@ function setup(
   })
   const states: LookupState[] = []
   lookup.subscribe(() => states.push(lookup.getState()))
-  return { lookup, reads, tokenReads, location, states, clock }
+  return { lookup, reads, tokenReads, stakeReads, location, states, clock }
 }
 
 /** A state in a few words, for comparing sequences. */
@@ -263,6 +270,52 @@ describe('Lookup flow: odd input (ADR 0015)', () => {
     const { lookup } = setup('', undefined, { readTokenAccounts: async () => [] })
     await lookup.lookUp(WALLET)
     expect(lookup.getState()).toMatchObject({ kind: 'loaded', address: WALLET })
+  })
+})
+
+describe('Lookup flow: Stake accounts', () => {
+  const earning: Staking = {
+    epoch: 768n,
+    accounts: [
+      {
+        address: 'AfsGMFrYmJFMyaSUENRwQ4R6GS9uRujo7GTpMDB92zsB',
+        lamports: 20_000_000_000n,
+        delegation: {
+          voter: 'J1to1yufRnoWn81KYg1XkTWzmKjnYSnmE2VY8DGUJ9Qv',
+          activationEpoch: 740n,
+          deactivationEpoch: 18_446_744_073_709_551_615n,
+        },
+      },
+    ],
+  }
+
+  it('reads the Stake accounts with the Snapshot and counts them in the total', async () => {
+    const { lookup, stakeReads } = setup('', undefined, { readStaking: async () => earning })
+    await lookup.lookUp(WALLET)
+    expect(stakeReads).toEqual([WALLET])
+    const state = lookup.getState()
+    expect(state.kind === 'loaded' && state.wallet.staked.map((s) => s.state)).toEqual(['earning'])
+    // $6,931.50 of SOL, 1,840 USDC and 20 staked SOL at $150.
+    expect(state.kind === 'loaded' && state.wallet.summary).toBe(
+      'This wallet holds about $11,770. Most of it is in SOL. $3,000 of it is staked.',
+    )
+  })
+
+  it('shows a Wallet that holds nothing but Stake accounts', async () => {
+    const { lookup } = setup('', async () => ({ kind: 'wallet', lamports: 0n }), {
+      readTokenAccounts: async () => [],
+      readStaking: async () => earning,
+    })
+    await lookup.lookUp(WALLET)
+    expect(lookup.getState()).toMatchObject({ kind: 'loaded', address: WALLET })
+  })
+
+  it('says the Solana connection is busy when the Stake accounts can’t be read', async () => {
+    const { lookup } = setup('', undefined, {
+      readStaking: () => Promise.reject(new Error('429')),
+    })
+    await lookup.lookUp(WALLET)
+    expect(lookup.getState()).toEqual({ kind: 'busy', address: WALLET })
   })
 })
 

@@ -7,6 +7,7 @@ import { Holdings } from './Holdings.tsx'
 import { Icon, type IconName } from './icons.tsx'
 import { Notice } from './Notice.tsx'
 import { Permissions } from './Permissions.tsx'
+import { Staked } from './Staked.tsx'
 import { Summary } from './Summary.tsx'
 import { WordsCard } from './WordsCard.tsx'
 
@@ -129,7 +130,12 @@ export function WalletView({
             onRefresh={onRefresh}
           />
           <div className="flex flex-col items-start gap-3 md:flex-row md:gap-4">
-            <Holdings wallet={state.kind === 'loaded' ? state.wallet : null} />
+            <div className="flex w-full min-w-0 flex-1 flex-col gap-3 md:gap-4">
+              <Holdings wallet={state.kind === 'loaded' ? state.wallet : null} />
+              {state.kind === 'loaded' && state.wallet.staked.length > 0 && (
+                <Staked staked={state.wallet.staked} />
+              )}
+            </div>
             <div className="box-border flex w-full min-w-0 flex-col gap-3 md:w-[430px] md:flex-none md:gap-4">
               <Permissions
                 permissions={state.kind === 'loaded' ? state.wallet.permissions : null}

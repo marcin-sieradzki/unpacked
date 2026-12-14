@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { TokenAccount } from '../adapters/solana-reader.ts'
+import type { StakeAccount, TokenAccount } from '../adapters/solana-reader.ts'
 import type { TokenInfo } from '../adapters/jupiter-tokens.ts'
 import { mintsToRead, unpackWallet, type Holding, type PriceStatus } from './wallet.ts'
 
@@ -40,13 +40,18 @@ function info(mint: string, fields: Partial<TokenInfo> = {}): TokenInfo {
 function unpack(
   accounts: TokenAccount[],
   infos: TokenInfo[],
-  { lamports = 0n, prices = 'ready' as PriceStatus } = {},
+  {
+    lamports = 0n,
+    prices = 'ready' as PriceStatus,
+    staking = undefined as { epoch: bigint; accounts: StakeAccount[] } | undefined,
+  } = {},
 ) {
   return unpackWallet({
     lamports,
     accounts,
     tokens: new Map(infos.map((i) => [i.mint, i])),
     prices,
+    staking,
   })
 }
 
@@ -262,5 +267,151 @@ describe('Wallet model: summary', () => {
       'This wallet holds less than $1.',
     )
     expect(unpack([], [info(WSOL)]).summary).toBe('There is nothing in this wallet right now.')
+  })
+})
+
+const NEVER = 18_446_744_073_709_551_615n
+const JITO_VOTE = 'J1to1yufRnoWn81KYg1XkTWzmKjnYSnmE2VY8DGUJ9Qv'
+const HELIUS_VOTE = 'he1iusunGwqrNtafDtLdhsUQDFvo13z9sUa36PauBtk'
+const SOMEONE_VOTE = 'H151xbiZmg8NrDK645LwRrokMrhcuPwW737j1XCnuHUW'
+
+function stake(
+  address: string,
+  sol: number,
+  epochs: [activation: bigint, deactivation: bigint] | null,
+  voter = SOMEONE_VOTE,
+): StakeAccount {
+  return {
+    address,
+    lamports: BigInt(sol) * 1_000_000_000n,
+    delegation: epochs ? { voter, activationEpoch: epochs[0], deactivationEpoch: epochs[1] } : null,
+  }
+}
+
+describe('Wallet model: Stake states', () => {
+  const states = (accounts: StakeAccount[], epoch = 768n) =>
+    unpack([], [info(WSOL, { decimals: 9, usdPrice: 150 })], {
+      staking: { epoch, accounts },
+    }).staked.map((s) => [s.address, s.state])
+
+  it('is starting in the epoch it was staked, and earning after', () => {
+    expect(states([stake('new', 5, [768n, NEVER]), stake('old', 4, [740n, NEVER])])).toEqual([
+      ['new', 'starting'],
+      ['old', 'earning'],
+    ])
+  })
+
+  it('is stopping in the epoch it was told to stop, and ready to withdraw after', () => {
+    expect(states([stake('stop', 5, [700n, 768n]), stake('done', 4, [700n, 767n])])).toEqual([
+      ['stop', 'stopping'],
+      ['done', 'ready'],
+    ])
+  })
+
+  it('is ready to withdraw when never handed to a validator, or stopped in its first epoch', () => {
+    expect(states([stake('idle', 5, null), stake('undone', 4, [766n, 766n])])).toEqual([
+      ['idle', 'ready'],
+      ['undone', 'ready'],
+    ])
+  })
+
+  it('names a validator only from the curated list, otherwise leaves the name out', () => {
+    const wallet = unpack([], [], {
+      staking: {
+        epoch: 768n,
+        accounts: [
+          stake('a', 3, [700n, NEVER], JITO_VOTE),
+          stake('b', 2, [700n, NEVER], HELIUS_VOTE),
+          stake('c', 1, [700n, NEVER]),
+          stake('d', 1, null),
+        ],
+      },
+    })
+    expect(wallet.staked.map((s) => s.validator)).toEqual([
+      { vote: JITO_VOTE, name: 'Jito' },
+      { vote: HELIUS_VOTE, name: 'Helius' },
+      { vote: SOMEONE_VOTE, name: null },
+      null,
+    ])
+  })
+
+  it('lists the biggest Stake account first, with its SOL value', () => {
+    const wallet = unpack([], [info(WSOL, { decimals: 9, usdPrice: 150 })], {
+      staking: {
+        epoch: 768n,
+        accounts: [stake('small', 2, [700n, NEVER]), stake('big', 20, [700n, NEVER])],
+      },
+    })
+    expect(wallet.staked.map((s) => [s.address, s.lamports, s.usd])).toEqual([
+      ['big', 20_000_000_000n, 3000],
+      ['small', 2_000_000_000n, 300],
+    ])
+  })
+})
+
+describe('Wallet model: staked SOL in the summary', () => {
+  it('counts staked SOL in the total and says how much of it is staked', () => {
+    const wallet = unpack(
+      [account(USDC, 1_000_000_000n, 6)],
+      [info(WSOL, { decimals: 9, usdPrice: 100 }), info(USDC)],
+      {
+        lamports: 10_000_000_000n,
+        staking: { epoch: 768n, accounts: [stake('s', 30, [700n, NEVER])] },
+      },
+    )
+    // SOL $1,000 + USDC $1,000 + staked SOL $3,000.
+    expect(wallet.total).toBeCloseTo(5_000)
+    expect(byId(wallet.holdings, USDC)!.share).toBeCloseTo(0.2)
+    expect(wallet.steadyShare).toBeCloseTo(0.2)
+    // SOL and staked SOL together are most of it.
+    expect(wallet.summary).toBe(
+      'This wallet holds about $5,000. Most of it is in SOL. $3,000 of it is staked.',
+    )
+  })
+
+  it('shows a Wallet that holds only staked SOL', () => {
+    const wallet = unpack([], [info(WSOL, { decimals: 9, usdPrice: 100 })], {
+      staking: { epoch: 768n, accounts: [stake('s', 2, [700n, NEVER])] },
+    })
+    expect(wallet.total).toBeCloseTo(200)
+    expect(wallet.summary).toBe('This wallet holds about $200, all of it staked SOL.')
+  })
+
+  it('still lists Stake accounts when prices are unavailable', () => {
+    const wallet = unpack([], [], {
+      prices: 'unavailable',
+      lamports: 1_000_000_000n,
+      staking: { epoch: 768n, accounts: [stake('s', 2, [700n, NEVER])] },
+    })
+    expect(wallet.staked.map((s) => [s.state, s.usd])).toEqual([['earning', null]])
+    expect(wallet.total).toBeNull()
+  })
+})
+
+describe('Wallet model: Liquid staking tokens', () => {
+  const MSOL = 'mSoLzYCxHdYgdzU16g5QSh3i5K3z3KZK7ytfqcJm7So'
+  const SOME_LST = 'LSTxxxnJzKDFSLr4dUkPcmCf5VyryEqzPLz5j4bpxFp'
+
+  it('marks Guide and Jupiter-tagged Liquid staking tokens, and nothing else', () => {
+    const wallet = unpack(
+      [
+        account(MSOL, 1_000_000_000n, 9),
+        account(SOME_LST, 1_000_000_000n, 9),
+        account(USDC, 1_000_000n, 6),
+      ],
+      [
+        info(WSOL, { decimals: 9, usdPrice: 150 }),
+        info(MSOL, { decimals: 9, usdPrice: 190 }),
+        info(SOME_LST, { decimals: 9, usdPrice: 170, tags: ['lst'] }),
+        info(USDC),
+      ],
+      { lamports: 1_000_000_000n },
+    )
+    expect(wallet.holdings.map((h) => [h.symbol, h.liquidStaking])).toEqual([
+      ['mSOL', true],
+      ['LSTx', true],
+      ['SOL', false],
+      ['USDC', false],
+    ])
   })
 })

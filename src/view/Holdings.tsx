@@ -5,8 +5,14 @@ import {
   AccordionPanel,
   AccordionTrigger,
 } from '@ui-sdk/react/accordion'
+import { Button } from '@ui-sdk/react/button'
 import type { ReactNode } from 'react'
-import { holdings as words, steadiness as feelWords, wallet as walletWords } from '../copy.ts'
+import {
+  holdings as words,
+  staked as stakedWords,
+  steadiness as feelWords,
+  wallet as walletWords,
+} from '../copy.ts'
 import type { Holding, Steadiness, WalletPicture } from '../flow/lookup.ts'
 import { cn } from './cn.ts'
 import { formatShare, formatUnits, formatUsd } from './format.ts'
@@ -41,7 +47,7 @@ const amountOf = (h: Holding) => `${formatUnits(h.amount, h.decimals)} ${h.symbo
 const valueOf = (h: Holding) => (h.usd === null ? amountOf(h) : formatUsd(h.usd))
 
 /** One row: the summary line is the trigger, the panel holds the details (the design's coin row). */
-function Row({
+export function Row({
   value,
   logo,
   name,
@@ -114,7 +120,14 @@ function Row({
   )
 }
 
-function HoldingDetails({ holding }: { holding: Holding }) {
+/** Scrolls to the Staked card and moves focus there. */
+function showStaked() {
+  const card = document.getElementById('staked-card')
+  card?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  card?.focus({ preventScroll: true })
+}
+
+function HoldingDetails({ holding, hasStaked }: { holding: Holding; hasStaked: boolean }) {
   return (
     <>
       <p className="m-0 text-[13.5px] text-muted">
@@ -123,6 +136,23 @@ function HoldingDetails({ holding }: { holding: Holding }) {
         {!holding.counted && ` · ${words.notCounted}`}
       </p>
       <p className="m-0 text-text-2">{holding.more}</p>
+      {holding.liquidStaking && (
+        <p className="m-0 text-[13.5px] text-muted">
+          {stakedWords.liquidNote}
+          {hasStaked && (
+            <>
+              {' '}
+              {/* Not a #staked link: the hash holds the Wallet's address (ADR 0010). */}
+              <Button
+                onClick={showStaked}
+                className="inline cursor-pointer border-0 bg-transparent p-0 text-[13.5px] font-semibold text-accent-text underline underline-offset-2"
+              >
+                {stakedWords.seeStaked}
+              </Button>
+            </>
+          )}
+        </p>
+      )}
       {holding.tips.length > 0 && (
         <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
           {holding.tips.map((tip) => (
@@ -195,7 +225,7 @@ export function Holdings({ wallet }: { wallet: WalletPicture | null }) {
               figure={valueOf(h)}
               pill={<Pill feel={h.steadiness} />}
             >
-              <HoldingDetails holding={h} />
+              <HoldingDetails holding={h} hasStaked={wallet.staked.length > 0} />
             </Row>
           ))}
           {wallet.small.length > 0 && (

@@ -96,6 +96,7 @@ function setup(reads: Partial<PermissionReads> = {}, history: RpcTransaction[] =
     reader: {
       classify: async () => ({ kind: 'wallet', lamports: 1n }),
       readTokenAccounts: async () => accounts,
+      readStaking: async () => ({ epoch: 768n, accounts: [] }),
     },
     tokens: { read: async () => ({ failed: false }) },
     hash: { read: () => '', write: () => {} },

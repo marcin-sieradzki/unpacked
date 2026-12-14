@@ -57,6 +57,7 @@ function setup(options: Parameters<typeof fakePort>[0] & { hash?: string } = {})
     reader: {
       classify: async () => ({ kind: 'wallet', lamports: 1n }),
       readTokenAccounts: async () => [],
+      readStaking: async () => ({ epoch: 1n, accounts: [] }),
     },
     tokens: { read: async () => ({ failed: false }) },
     hash: { read: () => location.hash, write: (value) => (location.hash = value) },
