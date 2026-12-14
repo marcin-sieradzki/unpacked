@@ -8,6 +8,7 @@ import type { DemoPrompt } from '../flow/demo-prompt.ts'
 import type { Lookup } from '../flow/lookup.ts'
 import type { Revoke } from '../flow/revoke.ts'
 import { DemoStrip } from './DemoStrip.tsx'
+import { Footer } from './Footer.tsx'
 import { Header, type HeaderWallet } from './Header.tsx'
 import { LookupAnnouncer } from './LookupAnnouncer.tsx'
 import { StartScreen } from './StartScreen.tsx'
@@ -145,6 +146,7 @@ export function App({
           />
         )}
       </main>
+      <Footer />
       <LookupAnnouncer state={state} />
       {demo && (
         <Suspense>
