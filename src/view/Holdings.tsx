@@ -120,10 +120,11 @@ export function Row({
   )
 }
 
-/** Scrolls to the Staked card and moves focus there. */
+/** Scrolls to the Staked card and moves focus there; a jump, not a glide, under reduced motion. */
 function showStaked() {
   const card = document.getElementById('staked-card')
-  card?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+  card?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
   card?.focus({ preventScroll: true })
 }
 

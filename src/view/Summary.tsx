@@ -72,7 +72,7 @@ export function Summary({
     >
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <p className="m-0 flex items-center gap-2 text-[13.5px] text-muted" role="status">
+          <p className="m-0 flex items-center gap-2 text-[13.5px] text-muted">
             <svg
               width="14"
               height="14"

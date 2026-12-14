@@ -1,5 +1,5 @@
 import { Button } from '@ui-sdk/react/button'
-import { lazy, Suspense, useState, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react'
 import { mine, shortAddress } from '../copy.ts'
 import type { Activity } from '../flow/activity.ts'
 import type { BasePanel } from '../flow/base.ts'
@@ -7,16 +7,34 @@ import { onScreen, type Connection } from '../flow/connection.ts'
 import type { DemoPrompt } from '../flow/demo-prompt.ts'
 import type { Lookup } from '../flow/lookup.ts'
 import type { Revoke } from '../flow/revoke.ts'
-import { ConnectDialog } from './ConnectDialog.tsx'
 import { DemoStrip } from './DemoStrip.tsx'
 import { Header, type HeaderWallet } from './Header.tsx'
+import { LookupAnnouncer } from './LookupAnnouncer.tsx'
 import { StartScreen } from './StartScreen.tsx'
-import { WalletView } from './WalletView.tsx'
 
 // Only the demo shows it, so it loads with the demo (ADR 0013).
 const DemoWalletPrompt = lazy(() =>
   import('./DemoWalletPrompt.tsx').then(({ DemoWalletPrompt }) => ({ default: DemoWalletPrompt })),
 )
+
+// The start screen is the first load; a loaded Wallet and the connect dialog load on demand, so
+// the first load stays inside its 150 KB target (ADR 0013).
+const loadWalletView = () => import('./WalletView.tsx')
+const WalletView = lazy(() => loadWalletView().then(({ WalletView }) => ({ default: WalletView })))
+const loadConnectDialog = () => import('./ConnectDialog.tsx')
+const ConnectDialog = lazy(() =>
+  loadConnectDialog().then(({ ConnectDialog }) => ({ default: ConnectDialog })),
+)
+
+/** Fetches both once the start screen is up and the browser is idle, so neither waits later. */
+function preloadLater() {
+  const load = () => {
+    void loadWalletView()
+    void loadConnectDialog()
+  }
+  if ('requestIdleCallback' in window) requestIdleCallback(load, { timeout: 3000 })
+  else setTimeout(load, 1500)
+}
 
 export function App({
   lookup,
@@ -44,7 +62,10 @@ export function App({
   const wallet = useSyncExternalStore(connection.subscribe, connection.getState)
   const revokes = useSyncExternalStore(revoke.subscribe, revoke.getState)
   const [connecting, setConnecting] = useState(false)
+  // Mounted from the first open on, so it can animate closed afterwards.
+  const [dialogWanted, setDialogWanted] = useState(false)
   const lookUp = onLookUp
+  useEffect(preloadLater, [])
   const shown = state.kind === 'start' || state.kind === 'invalid' ? null : state
   const { status } = wallet
   const headerWallet: HeaderWallet = demo
@@ -57,6 +78,7 @@ export function App({
 
   function openDialog(open: boolean) {
     setConnecting(open)
+    if (open) setDialogWanted(true)
     if (!open) connection.dismiss()
   }
 
@@ -97,21 +119,23 @@ export function App({
           </div>
         )}
         {shown ? (
-          <WalletView
-            state={shown}
-            activity={activity}
-            base={onScreen(state, wallet) === 'connected' ? base : null}
-            canTakeBack={onScreen(state, wallet) === 'connected'}
-            onLookUp={lookUp}
-            onRefresh={() => void lookup.refresh()}
-            onPermissionVisible={(tokenAccount) => void lookup.findApprovalDate(tokenAccount)}
-            revokes={revokes.rows}
-            // Read on each render: it follows the lookup and the Revokes, both subscribed above.
-            takeBackAllCount={revoke.takeBackAllCount()}
-            demo={demo !== null}
-            onTakeBack={(tokenAccount) => void revoke.takeBack(tokenAccount)}
-            onTakeBackAll={() => void revoke.takeBackAll()}
-          />
+          <Suspense>
+            <WalletView
+              state={shown}
+              activity={activity}
+              base={onScreen(state, wallet) === 'connected' ? base : null}
+              canTakeBack={onScreen(state, wallet) === 'connected'}
+              onLookUp={lookUp}
+              onRefresh={() => void lookup.refresh()}
+              onPermissionVisible={(tokenAccount) => void lookup.findApprovalDate(tokenAccount)}
+              revokes={revokes.rows}
+              // Read on each render: it follows the lookup and the Revokes, both subscribed above.
+              takeBackAllCount={revoke.takeBackAllCount()}
+              demo={demo !== null}
+              onTakeBack={(tokenAccount) => void revoke.takeBack(tokenAccount)}
+              onTakeBackAll={() => void revoke.takeBackAll()}
+            />
+          </Suspense>
         ) : (
           <StartScreen
             invalidInput={state.kind === 'invalid' ? state.input : null}
@@ -122,21 +146,26 @@ export function App({
           />
         )}
       </main>
+      <LookupAnnouncer state={state} />
       {demo && (
         <Suspense>
           <DemoWalletPrompt prompt={demo.prompt} />
         </Suspense>
       )}
-      <ConnectDialog
-        open={connecting}
-        state={wallet}
-        onOpenChange={openDialog}
-        onPick={(name) => void pick(name)}
-        onDemo={() => {
-          openDialog(false)
-          onDemo()
-        }}
-      />
+      {dialogWanted && (
+        <Suspense>
+          <ConnectDialog
+            open={connecting}
+            state={wallet}
+            onOpenChange={openDialog}
+            onPick={(name) => void pick(name)}
+            onDemo={() => {
+              openDialog(false)
+              onDemo()
+            }}
+          />
+        </Suspense>
+      )}
     </>
   )
 }

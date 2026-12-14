@@ -7,6 +7,8 @@ import '@fontsource/jetbrains-mono/latin-500.css'
 import './view/styles.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { inject } from '@vercel/analytics'
+import { pageViewUrl } from './adapters/analytics.ts'
 import { createBaseReader, type Eip1193Provider } from './adapters/base-reader.ts'
 import { createJupiterTokens } from './adapters/jupiter-tokens.ts'
 import { getWallets } from '@wallet-standard/app'
@@ -106,6 +108,12 @@ const mode = createMode({
   },
 })
 void mode.start()
+
+// Page views only, with the URL cut to the site and `?demo`; custom events are dropped (ADR 0010).
+inject({
+  beforeSend: (event) =>
+    event.type === 'pageview' ? { ...event, url: pageViewUrl(event.url) } : null,
+})
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

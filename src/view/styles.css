@@ -268,4 +268,9 @@ body {
   .pulse {
     display: none;
   }
+
+  /* The busy ring stands still; the words beside it say what is under way. */
+  .animate-spin {
+    animation: none;
+  }
 }
