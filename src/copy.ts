@@ -36,6 +36,22 @@ export const connect = {
   safe: 'Unpacked never asks for your secret phrase.',
 }
 
+export const demo = {
+  strip: 'Demo wallet · nothing is sent',
+  more: 'Example coins and apps. Tap anything, take a permission back: it is all simulated.',
+  pricesFrom: (date: string) => `Prices from ${date}.`,
+  exit: 'Exit demo',
+}
+
+/** An ISO date as people read it: 2026-12-14 → Dec 14, 2026. */
+export const readableDate = (iso: string) =>
+  new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
+
 export const mine = {
   lookingAt: (short: string) => `You're looking at ${short}, not your connected wallet.`,
   show: 'Show my wallet',

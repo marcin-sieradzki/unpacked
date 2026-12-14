@@ -5,14 +5,18 @@ import { readFileSync } from 'node:fs'
 
 const css = readFileSync(new URL('../src/view/styles.css', import.meta.url), 'utf8')
 
+/** The colour tokens of every block with this selector. */
 function block(selector) {
-  const start = css.indexOf(selector)
-  if (start < 0) throw new Error(`No ${selector} in styles.css`)
-  const body = css.slice(css.indexOf('{', start) + 1, css.indexOf('\n}', start))
   const tokens = {}
-  for (const [, name, value] of body.matchAll(/--([\w-]+):\s*([^;]+);/g)) {
-    const colour = parse(value.trim())
-    if (colour) tokens[name] = colour
+  let start = css.indexOf(selector)
+  if (start < 0) throw new Error(`No ${selector} in styles.css`)
+  while (start >= 0) {
+    const body = css.slice(css.indexOf('{', start) + 1, css.indexOf('\n}', start))
+    for (const [, name, value] of body.matchAll(/--([\w-]+):\s*([^;]+);/g)) {
+      const colour = parse(value.trim())
+      if (colour) tokens[name] = colour
+    }
+    start = css.indexOf(selector, start + selector.length)
   }
   return tokens
 }
@@ -64,6 +68,9 @@ const surfaces = (t) => ({
   heroWell: on(t['hero-top'], t.well),
   cardWell: on(t.bg, t['card-top'], t.well),
   head: on(t.bg, t['head-bg']),
+  // The demo strip's gradient, at both ends.
+  demoFrom: on(t.bg, t['demo-from']),
+  demoTo: on(t.bg, t['demo-to']),
   heroChip: on(t['hero-top'], t.chip),
   headChip: on(t.bg, t['head-bg'], t.chip),
 })
@@ -102,6 +109,10 @@ const checks = [
     (t, s) => [t.neg, on(s.cardWell, t['neg-bg'])],
   ],
   ['text', 'neg on hero (invalid address)', (t, s) => [t.neg, s.hero]],
+  ['text', 'demo-ink on demo strip (start)', (t, s) => [t['demo-ink'], s.demoFrom]],
+  ['text', 'demo-ink on demo strip (end)', (t, s) => [t['demo-ink'], s.demoTo]],
+  ['text', 'text-2 on demo strip (end)', (t, s) => [t['text-2'], s.demoTo]],
+  ['text', 'text on Exit demo', (t, s) => [t.text, on(s.demoTo, t['demo-btn'])]],
   ['graphic', 'field edge on hero', (t, s) => [on(s.heroWell, t['field-line']), s.hero]],
   ['graphic', 'focus ring (accent) on hero', (t, s) => [t.accent, s.hero]],
   ['graphic', 'focus ring (accent) on card', (t, s) => [t.accent, s.card]],

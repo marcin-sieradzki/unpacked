@@ -21,12 +21,15 @@ export function StartScreen({
   invalidInput,
   onLookUp,
   onConnect,
+  onDemo,
 }: {
   /** What the person typed, when it wasn't a Solana address. */
   invalidInput: string | null
   onLookUp: (input: string) => void
   /** Opens the connect dialog. */
   onConnect: () => void
+  /** Starts the Demo wallet. */
+  onDemo: () => void
 }) {
   return (
     <div className="flex flex-col gap-3 md:gap-4">
@@ -81,7 +84,10 @@ export function StartScreen({
             >
               {start.connect}
             </Button>
-            <Button className="flex h-[52px] flex-[1_1_100%] items-center justify-center gap-[9px] rounded-2xl border border-line-2 bg-chip pr-[22px] pl-[18px] text-base font-semibold whitespace-nowrap text-text md:flex-none">
+            <Button
+              onClick={onDemo}
+              className="flex h-[52px] flex-[1_1_100%] items-center justify-center gap-[9px] rounded-2xl border border-line-2 bg-chip pr-[22px] pl-[18px] text-base font-semibold whitespace-nowrap text-text md:flex-none"
+            >
               <Icon name="flask" strokeWidth={2.2} className="text-accent-text" />
               {start.demo}
             </Button>

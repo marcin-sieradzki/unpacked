@@ -13,7 +13,8 @@ import { createSolanaReader } from './adapters/solana-reader.ts'
 import { createWalletStandardPort } from './adapters/wallet-standard.ts'
 import { createConnection } from './flow/connection.ts'
 import { createLookup } from './flow/lookup.ts'
-import { App } from './view/App.tsx'
+import { createMode } from './flow/mode.ts'
+import { Root } from './view/Root.tsx'
 
 const reader = createSolanaReader({ endpoint: '/api/rpc', fetch: (url, init) => fetch(url, init) })
 const tokens = createJupiterTokens({
@@ -31,7 +32,6 @@ const lookup = createLookup({
     write: (value) => history.replaceState(null, '', `#${value}`),
   },
 })
-void lookup.start()
 
 // Wallets are found through Wallet Standard; a returning visit reconnects silently, never with a
 // prompt (ADR 0011).
@@ -47,10 +47,30 @@ const connection = createConnection({
   }),
   lookup,
 })
-void connection.start()
+
+// The real Wallet starts only when it is on screen; the demo's code loads only when it starts, and
+// never calls the proxy or Jupiter (ADR 0009).
+const mode = createMode({
+  real: { lookup, connection },
+  loadDemo: () => import('./demo.ts').then(({ createDemoFlows }) => createDemoFlows()),
+  query: {
+    read: () => new URLSearchParams(location.search).has('demo'),
+    write(on) {
+      const url = new URL(location.href)
+      if (on) url.searchParams.set('demo', '')
+      else url.searchParams.delete('demo')
+      history.replaceState(
+        null,
+        '',
+        `${url.pathname}${url.search.replace('demo=', 'demo')}${url.hash}`,
+      )
+    },
+  },
+})
+void mode.start()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App lookup={lookup} connection={connection} />
+    <Root mode={mode} />
   </StrictMode>,
 )

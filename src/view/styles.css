@@ -152,6 +152,10 @@
   --demo-line: rgba(255, 200, 97, 0.4);
   --demo-badge: #ffc861;
   --demo-badge-ink: #2a1b00;
+  --demo-from: rgba(255, 200, 97, 0.2);
+  --demo-to: rgba(255, 200, 97, 0.06);
+  --demo-ink: #ffd88a;
+  --demo-btn: rgba(6, 7, 11, 0.55);
 }
 
 :root[data-theme='light'] {
@@ -160,6 +164,10 @@
   --demo-line: #ddb872;
   --demo-badge: #8a5200;
   --demo-badge-ink: #ffffff;
+  --demo-from: #fbe7bf;
+  --demo-to: #fdf3dd;
+  --demo-ink: #6b3f00;
+  --demo-btn: #ffffff;
 }
 
 @theme inline {
@@ -189,6 +197,8 @@
   --color-demo-line: var(--demo-line);
   --color-demo-badge: var(--demo-badge);
   --color-demo-badge-ink: var(--demo-badge-ink);
+  --color-demo-ink: var(--demo-ink);
+  --color-demo-btn: var(--demo-btn);
   --font-text: var(--type-text);
   --font-figure: var(--type-figure);
   --font-number: var(--type-number);
@@ -237,6 +247,10 @@ body {
 
 .bg-accent-grad {
   background: var(--accent-grad);
+}
+
+.bg-demo {
+  background: linear-gradient(90deg, var(--demo-from), var(--demo-to));
 }
 
 .bg-avatar {

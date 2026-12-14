@@ -14,6 +14,7 @@ export function Header({
   onLookUp,
   wallet,
   onWalletPress,
+  onDemo,
 }: {
   /** The Wallet on screen, whose field sits in the header on desktop. */
   loadedAddress: string | null
@@ -21,6 +22,8 @@ export function Header({
   wallet: HeaderWallet
   /** Opens the connect dialog, disconnects, or exits the demo, by the button's state. */
   onWalletPress: () => void
+  /** Starts the Demo wallet. */
+  onDemo: () => void
 }) {
   const theme = useTheme()
   const other = theme === 'dark' ? 'light' : 'dark'
@@ -44,7 +47,10 @@ export function Header({
           className="hidden max-w-[300px] min-w-0 flex-[0_1_300px] md:block"
         />
       ) : (
-        <Button className="hidden h-11 flex-none items-center gap-2 rounded-full border border-line-2 bg-chip pr-4 pl-[13px] text-sm font-semibold whitespace-nowrap text-text md:flex">
+        <Button
+          onClick={onDemo}
+          className="hidden h-11 flex-none items-center gap-2 rounded-full border border-line-2 bg-chip pr-4 pl-[13px] text-sm font-semibold whitespace-nowrap text-text md:flex"
+        >
           <Icon name="flask" size={16} strokeWidth={2.2} className="text-accent-text" />
           {start.demo}
         </Button>
