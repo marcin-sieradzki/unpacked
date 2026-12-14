@@ -24,6 +24,8 @@ export type GuideEntry = {
   more: string
   tips: string[]
   steadiness: Steadiness
+  /** A Liquid staking token: staked SOL in token form. */
+  liquidStaking?: true
 }
 
 export const WRAPPED_SOL_MINT = 'So11111111111111111111111111111111111111112'
@@ -42,10 +44,14 @@ const MEME_MORE =
   'Meme coins have no business behind them: the price is only what people will pay today. It can halve or double within weeks.'
 const MEME_TIPS = ['Only keep what you can lose']
 
-const staked = (app: string, extra = ''): Pick<GuideEntry, 'what' | 'more' | 'tips'> => ({
+const staked = (
+  app: string,
+  extra = '',
+): Pick<GuideEntry, 'what' | 'more' | 'tips' | 'liquidStaking'> => ({
   what: 'SOL put to work. It slowly grows by a few percent a year.',
   more: `You, or an app for you, gave SOL to ${app}, which stakes it with the computers that run Solana. In return you hold this token, which you can swap back to SOL at any time. The reward shows up as each token becoming worth a bit more SOL.${extra}`,
   tips: ['Swap back to SOL any time'],
+  liquidStaking: true,
 })
 
 export const TOKEN_GUIDE: Readonly<Record<string, GuideEntry>> = {
@@ -190,6 +196,7 @@ export const TOKEN_GUIDE: Readonly<Record<string, GuideEntry>> = {
     more: 'INF, from Sanctum, holds a mix of other staked SOL tokens. It earns their staking rewards plus fees from people swapping between them. You can swap it back to SOL at any time.',
     tips: ['Swap back to SOL any time'],
     steadiness: 'moves-with-crypto',
+    liquidStaking: true,
   },
   '27G8MtK7VtTcCHkpASjSDdkWWYfoqT6ggEuKidVJidD4': {
     symbol: 'JLP',

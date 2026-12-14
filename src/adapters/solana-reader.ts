@@ -37,6 +37,25 @@ export type AccountKind =
   | { kind: 'app-account' }
 
 const SYSTEM_PROGRAM = '11111111111111111111111111111111'
+export const STAKE_PROGRAM = 'Stake11111111111111111111111111111111111111'
+
+/** One Stake account the Wallet can withdraw from (GLOSSARY: Stake account). */
+export type StakeAccount = {
+  address: string
+  /** Everything in it, base units (ADR 0007): what comes back on withdrawal. */
+  lamports: bigint
+  /** Null while it was never handed to a validator. */
+  delegation: {
+    /** The validator's vote address. */
+    voter: string
+    activationEpoch: bigint
+    /** u64 max while it was never told to stop. */
+    deactivationEpoch: bigint
+  } | null
+}
+
+/** The Wallet's Stake accounts and the epoch they are judged against. */
+export type Staking = { epoch: bigint; accounts: StakeAccount[] }
 
 type ParsedAccount = {
   executable?: unknown
@@ -66,6 +85,8 @@ export type SolanaReader = {
   readSol(address: string): Promise<bigint>
   /** Every Token account the Wallet owns, under both token programs (ADR 0002). */
   readTokenAccounts(owner: string): Promise<TokenAccount[]>
+  /** The Stake accounts the Wallet is the withdrawer of, and the current epoch. */
+  readStaking(owner: string): Promise<Staking>
 }
 
 export class RpcError extends Error {}
@@ -125,6 +146,40 @@ function toTokenAccount(entry: ParsedTokenAccount, program: TokenAccount['progra
   }
 }
 
+type ParsedStakeAccount = {
+  pubkey?: unknown
+  account?: {
+    lamports?: unknown
+    data?: {
+      parsed?: {
+        info?: {
+          stake?: {
+            delegation?: { voter?: unknown; activationEpoch?: unknown; deactivationEpoch?: unknown }
+          } | null
+        }
+      }
+    }
+  }
+}
+
+function toStakeAccount(entry: ParsedStakeAccount): StakeAccount {
+  if (typeof entry.pubkey !== 'string' || !entry.account?.data?.parsed)
+    throw new RpcError('Not a parsed Stake account')
+  const delegation = entry.account.data.parsed.info?.stake?.delegation
+  return {
+    address: entry.pubkey,
+    lamports: toBigint(entry.account.lamports),
+    delegation:
+      delegation && typeof delegation.voter === 'string'
+        ? {
+            voter: delegation.voter,
+            activationEpoch: toBigint(delegation.activationEpoch),
+            deactivationEpoch: toBigint(delegation.deactivationEpoch),
+          }
+        : null,
+  }
+}
+
 export function createSolanaReader(options: SolanaReaderOptions): SolanaReader {
   let nextId = 1
 
@@ -172,6 +227,26 @@ export function createSolanaReader(options: SolanaReaderOptions): SolanaReader {
         read(TOKEN_2022_PROGRAM, 'token-2022'),
       ])
       return [...token, ...token2022]
+    },
+    async readStaking(owner) {
+      // The proxy allows getProgramAccounts on the Stake program only with exactly these filters:
+      // a Stake account's size, and its withdrawer (offset 44) as the Wallet (ADR 0008).
+      const [accounts, epochInfo] = await Promise.all([
+        call('getProgramAccounts', [
+          STAKE_PROGRAM,
+          {
+            encoding: 'jsonParsed',
+            commitment: 'confirmed',
+            filters: [{ dataSize: 200 }, { memcmp: { offset: 44, bytes: owner } }],
+          },
+        ]),
+        call('getEpochInfo', [{ commitment: 'confirmed' }]),
+      ])
+      if (!Array.isArray(accounts)) throw new RpcError('No Stake accounts list')
+      return {
+        epoch: toBigint((epochInfo as { epoch?: unknown }).epoch),
+        accounts: (accounts as ParsedStakeAccount[]).map(toStakeAccount),
+      }
     },
   }
 }

@@ -14,9 +14,10 @@ const instant = { sleep: async () => {} }
 async function demoPicture() {
   const chain = createDemoChain(instant)
   const reader = createSolanaReader({ endpoint: 'demo', fetch: chain.fetch })
-  const [lamports, accounts] = await Promise.all([
+  const [lamports, accounts, staking] = await Promise.all([
     reader.readSol(DEMO_WALLET),
     reader.readTokenAccounts(DEMO_WALLET),
+    reader.readStaking(DEMO_WALLET),
   ])
   const tokens = new Map<string, TokenInfo>()
   const { failed } = await createDemoTokens(instant).read(mintsToRead(accounts), {
@@ -24,7 +25,10 @@ async function demoPicture() {
     onChunk: (infos) => infos.forEach((info) => tokens.set(info.mint, info)),
   })
   expect(failed).toBe(false)
-  return { accounts, wallet: unpackWallet({ lamports, accounts, tokens, prices: 'ready' }) }
+  return {
+    accounts,
+    wallet: unpackWallet({ lamports, accounts, tokens, prices: 'ready', staking }),
+  }
 }
 
 describe('Demo wallet on the Demo chain', () => {
@@ -44,9 +48,19 @@ describe('Demo wallet on the Demo chain', () => {
     ])
     expect(wallet.small.map((h) => h.symbol)).toEqual(['RAY', 'GIFT'])
     expect(wallet.collectibles).toBe(1)
-    // 7,218.46 + 1,839.82 + 1,558.81 + 1,150.13 + 1,105.50 + 24.995
-    expect(wallet.total).toBeCloseTo(12_897.72, 1)
-    expect(wallet.summary).toBe('This wallet holds about $12,900. Most of it is in SOL.')
+    // 7,218.46 + 1,839.82 + 1,558.81 + 1,150.13 + 1,105.50 + 24.995, plus 23.0376828 staked SOL
+    // at $156.21 = 3,598.72.
+    expect(wallet.total).toBeCloseTo(16_496.44, 1)
+    expect(wallet.summary).toBe(
+      'This wallet holds about $16,500. Most of it is in SOL. $3,600 of it is staked.',
+    )
+  })
+
+  it('has one Stake account of about 23 SOL, earning with Helius', async () => {
+    const { wallet } = await demoPicture()
+    expect(wallet.staked.map((s) => [s.address, s.lamports, s.state, s.validator?.name])).toEqual([
+      ['4JMVqSigA1HL1koYa5c8DYmuA2DkN5hu4CSERRLmhFLE', 23_037_682_880n, 'earning', 'Helius'],
+    ])
   })
 
   it('carries Permissions of every level and both token programs in its Token accounts', async () => {

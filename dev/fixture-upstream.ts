@@ -19,8 +19,15 @@ const oddInput = JSON.parse(
   readFileSync(new URL('../fixtures/rpc/odd-input.json', import.meta.url), 'utf8'),
 ) as Record<string, string>
 
+/** The address a call is about: the first parameter, or for Stake accounts the withdrawer filter. */
+function addressOf(call: Call): unknown {
+  if (call.method !== 'getProgramAccounts') return call.params?.[0]
+  const config = call.params?.[1] as { filters?: { memcmp?: { bytes?: unknown } }[] } | undefined
+  return config?.filters?.find((f) => f.memcmp)?.memcmp?.bytes
+}
+
 const caseOf = (call: Call) => {
-  const address = call.params?.[0]
+  const address = addressOf(call)
   return typeof address === 'string' ? oddInput[address] : undefined
 }
 
@@ -28,6 +35,7 @@ const caseOf = (call: Call) => {
 function captureName(call: Call): string {
   const odd = caseOf(call)
   if (call.method === 'getAccountInfo' && odd) return `${call.method}.${odd}`
+  if (call.method === 'getProgramAccounts' && odd === 'empty') return `${call.method}.empty`
   if (call.method !== 'getTokenAccountsByOwner') return call.method
   if (odd === 'empty') return `${call.method}.empty`
   const filter = call.params?.[1] as { programId?: string } | undefined

@@ -1,8 +1,9 @@
 // The Wallet model for Holdings (ADRs 0003, 0007): a Snapshot's SOL and Token accounts plus token
 // info from Jupiter in; Holdings with Steadiness, Small and unknown tokens, the Collectible count,
-// the total, the Steady share and the summary sentence out. Pure: no I/O.
+// the total, the Steady share and the summary sentence out; Stake accounts with their Stake states
+// counted in the total. Pure: no I/O.
 import type { TokenInfo } from '../adapters/jupiter-tokens.ts'
-import type { AccountKind, TokenAccount } from '../adapters/solana-reader.ts'
+import type { AccountKind, StakeAccount, Staking, TokenAccount } from '../adapters/solana-reader.ts'
 import { category, summary as words } from '../copy.ts'
 import {
   NATIVE_SOL,
@@ -12,8 +13,21 @@ import {
   type GuideEntry,
   type Steadiness,
 } from './token-guide.ts'
+import { stakeStateOf, validatorName, type StakeState } from './staking.ts'
 
-export type { AccountKind, TokenInfo, TokenAccount, Steadiness }
+export type { AccountKind, StakeAccount, StakeState, Staking, TokenInfo, TokenAccount, Steadiness }
+
+/** One Stake account as shown under Staked. */
+export type Stake = {
+  address: string
+  /** Everything in it, base units of SOL (ADR 0007). */
+  lamports: bigint
+  state: StakeState
+  /** The validator it is handed to; null when it was never handed to one. */
+  validator: { vote: string; name: string | null } | null
+  /** Display only; null without SOL's price. */
+  usd: number | null
+}
 
 /** Where token info stands: still arriving, all in, or Jupiter could not be reached. */
 export type PriceStatus = 'checking' | 'ready' | 'unavailable'
@@ -40,6 +54,8 @@ export type Holding = {
   share: number | null
   /** In the Wallet's total: Guide and Verified tokens only. */
   counted: boolean
+  /** A Liquid staking token, by the Token guide or Jupiter's `lst` tag on a Verified token. */
+  liquidStaking: boolean
   logo: Logo
 }
 
@@ -48,7 +64,9 @@ export type WalletPicture = {
   /** Small and unknown tokens, shown in one collapsed row. */
   small: Holding[]
   collectibles: number
-  /** USD over counted Holdings; null when nothing has a price. */
+  /** Stake accounts, biggest first. */
+  staked: Stake[]
+  /** USD over counted Holdings and staked SOL; null when nothing has a price. */
   total: number | null
   /** The share of the total in Steady Holdings, 0 to 1. */
   steadyShare: number | null
@@ -61,6 +79,8 @@ export type WalletInput = {
   accounts: TokenAccount[]
   tokens: ReadonlyMap<string, TokenInfo>
   prices: PriceStatus
+  /** The Wallet's Stake accounts and the current epoch; none when left out. */
+  staking?: Staking
 }
 
 const ONE_CENT = 0.01
@@ -117,6 +137,7 @@ function fromGuide(
     usd: price === null ? null : usdOf(amount, decimals, price),
     share: null,
     counted: true,
+    liquidStaking: guide.liquidStaking === true,
     logo: { kind: 'guide', mint: logoMint },
   }
 }
@@ -136,6 +157,7 @@ function fromInfo(mint: string, amount: bigint, decimals: number, info?: TokenIn
     usd: price === null ? null : usdOf(amount, decimals, price),
     share: null,
     counted: verified,
+    liquidStaking: verified && info.tags.includes('lst'),
     logo:
       verified && info.icon
         ? { kind: 'icon', url: info.icon }
@@ -191,11 +213,17 @@ export function unpackWallet(input: WalletInput): WalletPicture {
   for (const { holding, info } of all)
     (isSmall(holding, info, input.prices) ? small : holdings).push(holding)
 
+  const solPrice = input.tokens.get(WRAPPED_SOL_MINT)?.usdPrice ?? null
+  const staked = (input.staking?.accounts ?? [])
+    .map((account) => toStake(account, input.staking!.epoch, solPrice))
+    .sort((a, b) => (a.lamports === b.lamports ? 0 : a.lamports > b.lamports ? -1 : 1))
+  const stakedUsd = staked.reduce((sum, s) => sum + (s.usd ?? 0), 0)
+
   const priced = holdings.filter((h) => h.counted && h.usd !== null)
   const total =
-    input.prices === 'unavailable' || priced.length === 0
+    input.prices === 'unavailable' || priced.length + (stakedUsd > 0 ? 1 : 0) === 0
       ? null
-      : priced.reduce((sum, h) => sum + h.usd!, 0)
+      : priced.reduce((sum, h) => sum + h.usd!, 0) + stakedUsd
   for (const holding of holdings)
     if (total && holding.counted && holding.usd !== null) holding.share = holding.usd / total
   holdings.sort((a, b) => (b.usd ?? -1) - (a.usd ?? -1))
@@ -207,24 +235,50 @@ export function unpackWallet(input: WalletInput): WalletPicture {
     holdings,
     small,
     collectibles,
+    staked,
     total,
     steadyShare,
     prices: input.prices,
-    summary: sentence(holdings, small, collectibles, total, input.prices),
+    summary: sentence(
+      holdings,
+      small,
+      collectibles + staked.length,
+      total,
+      stakedUsd,
+      input.prices,
+    ),
+  }
+}
+
+function toStake(account: StakeAccount, epoch: bigint, solPrice: number | null): Stake {
+  const vote = account.delegation?.voter
+  return {
+    address: account.address,
+    lamports: account.lamports,
+    state: stakeStateOf(account, epoch),
+    validator: vote ? { vote, name: validatorName(vote) } : null,
+    usd: solPrice === null ? null : usdOf(account.lamports, 9, solPrice),
   }
 }
 
 function sentence(
   holdings: Holding[],
   small: Holding[],
-  collectibles: number,
+  /** Collectibles and Stake accounts: things held that are not listed as Holdings. */
+  others: number,
   total: number | null,
+  stakedUsd: number,
   prices: PriceStatus,
 ): string {
-  if (holdings.length + small.length + collectibles === 0) return words.empty
+  if (holdings.length + small.length + others === 0) return words.empty
   if (prices === 'unavailable') return words.unavailable(holdings.length + small.length)
   if (total === null) return words.adding
   if (total < 1) return words.lessThanADollar
-  const largest = holdings[0]!
-  return words.total(total, largest.symbol, (largest.share ?? 0) >= 0.5)
+  if (stakedUsd >= total * 0.995) return words.allStaked(total)
+  // Staked SOL is still SOL: it counts towards SOL being the largest part.
+  const sol = (holdings.find((h) => h.id === 'sol')?.usd ?? 0) + stakedUsd
+  const top = holdings[0]
+  const [largest, part] = top && (top.usd ?? 0) > sol ? [top.symbol, top.usd ?? 0] : ['SOL', sol]
+  const said = words.total(total, largest, part / total >= 0.5)
+  return stakedUsd > 0 ? `${said} ${words.staked(stakedUsd)}` : said
 }

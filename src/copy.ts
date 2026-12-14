@@ -217,6 +217,8 @@ export const summary = {
   lessThanADollar: 'This wallet holds less than $1.',
   total: (total: number, largest: string, mostly: boolean) =>
     `This wallet holds about ${aboutUsd(total)}. ${mostly ? `Most of it is in ${largest}.` : `${largest} is its largest part.`}`,
+  staked: (staked: number) => `${aboutUsd(staked)} of it is staked.`,
+  allStaked: (total: number) => `This wallet holds about ${aboutUsd(total)}, all of it staked SOL.`,
   steadyTile: 'Steady (dollars)',
   checkTile: 'Things to check',
   /** Until Permissions are read. */
@@ -270,4 +272,41 @@ export const notice = {
     title: 'The Solana connection is busy',
     text: 'Unpacked couldn’t read this wallet just now. Nothing is wrong with the wallet. Refresh in a moment.',
   },
+}
+
+/** Stake accounts (GLOSSARY: Stake account, Stake state). "Period" is an epoch, about 2 days. */
+export const staked = {
+  title: 'Staked',
+  lead: 'SOL you handed to a validator, one of the computers that run Solana, to earn a small reward. It is still yours.',
+  with: (validator: string) => `Staked with ${validator}`,
+  withAddress: (short: string) => `Staked with validator ${short}`,
+  notHanded: 'Staked SOL, not with a validator',
+  state: {
+    starting: 'Starting',
+    earning: 'Earning',
+    stopping: 'Stopping',
+    ready: 'Ready to withdraw',
+  },
+  what: {
+    starting: 'Starts earning when the current period of about 2 days ends.',
+    earning: 'Earning a small reward, a few percent a year.',
+    stopping: 'Stops earning when the current period of about 2 days ends.',
+    ready: 'Not earning. Withdraw it to get the SOL back in your wallet.',
+  },
+  youHave: 'You have',
+  inIt: 'in it',
+  validator: 'Validator',
+  howTitle: 'How to unstake in Phantom',
+  how: {
+    starting:
+      'Tap SOL, open this stake under your staked SOL, and tap Unstake. Once it has stopped, about 2 days later, tap Withdraw.',
+    earning:
+      'Tap SOL, open this stake under your staked SOL, and tap Unstake. It stops earning when the current period of about 2 days ends; then tap Withdraw.',
+    stopping:
+      'It is already unstaking. When it says ready to withdraw, tap SOL, open this stake and tap Withdraw.',
+    ready: 'Tap SOL, open this stake under your staked SOL, and tap Withdraw.',
+  },
+  liquidNote:
+    'This is staked SOL in token form: it earns like staking, and you swap it back instead of unstaking.',
+  seeStaked: 'See the SOL you staked yourself',
 }

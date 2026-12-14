@@ -9,6 +9,9 @@ import mint2022 from '../../fixtures/rpc/getAccountInfo.mint-2022.json'
 import mint from '../../fixtures/rpc/getAccountInfo.mint.json'
 import program from '../../fixtures/rpc/getAccountInfo.program.json'
 import tokenAccount from '../../fixtures/rpc/getAccountInfo.token-account.json'
+import epochInfo from '../../fixtures/rpc/getEpochInfo.json'
+import stakeAccounts from '../../fixtures/rpc/getProgramAccounts.json'
+import noStakeAccounts from '../../fixtures/rpc/getProgramAccounts.empty.json'
 import { createSolanaReader } from './solana-reader.ts'
 
 const WALLET = '7Fq3dGMdXn4LZfh1WnNwmrSQaNt6Fb3JYm1CQKxNpVrB'
@@ -195,6 +198,84 @@ describe('Solana reader: what an address is (ADR 0015)', () => {
       createSolanaReader({ endpoint: '/api/rpc', fetch: fakeRpc(error, 429).fetch }).classify(
         WALLET,
       ),
+    ).rejects.toThrow()
+  })
+})
+
+describe('Solana reader: Stake accounts', () => {
+  const STAKE = 'Stake11111111111111111111111111111111111111'
+
+  function stakeRpc() {
+    const calls: { method: string; params: unknown[] }[] = []
+    const fetch = async (_url: string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as { method: string; params: unknown[] }
+      calls.push({ method: body.method, params: body.params })
+      return Response.json(body.method === 'getEpochInfo' ? epochInfo : stakeAccounts)
+    }
+    return { fetch, calls }
+  }
+
+  it('asks for the Stake accounts the Wallet can withdraw, as the proxy requires (ADR 0008)', async () => {
+    const { fetch, calls } = stakeRpc()
+    await createSolanaReader({ endpoint: '/api/rpc', fetch }).readStaking(WALLET)
+    expect(calls).toContainEqual({
+      method: 'getProgramAccounts',
+      params: [
+        STAKE,
+        {
+          encoding: 'jsonParsed',
+          commitment: 'confirmed',
+          filters: [{ dataSize: 200 }, { memcmp: { offset: 44, bytes: WALLET } }],
+        },
+      ],
+    })
+    expect(calls.map((c) => c.method).sort()).toEqual(['getEpochInfo', 'getProgramAccounts'])
+  })
+
+  it('reads the epoch and each Stake account’s SOL, validator and epochs as bigint', async () => {
+    const staking = await createSolanaReader({
+      endpoint: '/api/rpc',
+      fetch: stakeRpc().fetch,
+    }).readStaking(WALLET)
+    expect(staking.epoch).toBe(768n)
+    expect(staking.accounts).toHaveLength(5)
+    expect(staking.accounts[0]).toEqual({
+      address: 'AfsGMFrYmJFMyaSUENRwQ4R6GS9uRujo7GTpMDB92zsB',
+      lamports: 25_002_282_880n,
+      delegation: {
+        voter: 'J1to1yufRnoWn81KYg1XkTWzmKjnYSnmE2VY8DGUJ9Qv',
+        activationEpoch: 740n,
+        deactivationEpoch: 18_446_744_073_709_551_615n,
+      },
+    })
+    expect(staking.accounts[2]!.delegation?.deactivationEpoch).toBe(768n)
+  })
+
+  it('reads a Stake account that was never handed to a validator', async () => {
+    const staking = await createSolanaReader({
+      endpoint: '/api/rpc',
+      fetch: stakeRpc().fetch,
+    }).readStaking(WALLET)
+    expect(staking.accounts[4]).toEqual({
+      address: '7xTRrYKDqNz7PvA2RjGPUrRbUDgfnwC5Q4PbTExGfjaU',
+      lamports: 1_002_282_880n,
+      delegation: null,
+    })
+  })
+
+  it('reads no Stake accounts as an empty list', async () => {
+    const fetch = async (_url: string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as { method: string }
+      return Response.json(body.method === 'getEpochInfo' ? epochInfo : noStakeAccounts)
+    }
+    const staking = await createSolanaReader({ endpoint: '/api/rpc', fetch }).readStaking(WALLET)
+    expect(staking.accounts).toEqual([])
+  })
+
+  it('fails when either read fails', async () => {
+    const error = { jsonrpc: '2.0', id: 1, error: { code: -32005, message: 'busy' } }
+    await expect(
+      createSolanaReader({ endpoint: '/api/rpc', fetch: fakeRpc(error).fetch }).readStaking(WALLET),
     ).rejects.toThrow()
   })
 })

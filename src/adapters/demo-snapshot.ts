@@ -1,7 +1,8 @@
 // The Demo wallet's Snapshot (ADR 0009): a pretend Wallet in the real Solana JSON-RPC response
 // shapes (`jsonParsed`), with real mints, so the Demo chain can answer the Solana reader and the
 // same code runs on it. Hand-made, like the Captures in fixtures/: real mints for real tokens,
-// made-up addresses for everything else (token accounts, apps, people, the validator, signatures).
+// made-up addresses for everything else (token accounts, apps, people, signatures); the validator
+// is Helius' real one, so its name shows.
 //
 // What it holds (the design's maria.sol): 46.21 SOL; 1,840 USDC with a Permission for 500 USDC to an
 // unknown app (amber); 7.92 mSOL; 1,250 JUP with an unlimited Permission (red, the demo's example
@@ -79,7 +80,8 @@ export const DEMO_EXAMPLE_DELEGATES: Readonly<Record<string, { site: string; rep
 }
 
 export const DEMO_STAKE_ACCOUNT = '4JMVqSigA1HL1koYa5c8DYmuA2DkN5hu4CSERRLmhFLE'
-const VOTE_ACCOUNT = 'BD6vKKwnzpYeG1MHe8wg94tBFeehRp9hMnChiFKNQF7j'
+/** Helius' validator (a real vote address, in Unpacked's list of named validators). */
+const VOTE_ACCOUNT = 'he1iusunGwqrNtafDtLdhsUQDFvo13z9sUa36PauBtk'
 const UNKNOWN_APP_PROGRAM = '63YRSTxJbTNCQJ8bUi9KEshYCdyWZo8VLsTKmMz8wqgv'
 const PYUSD_PERMANENT_DELEGATE = 'BpQMXDEEQpbgoMJ32jn2NU3DB5BWr4fYmUx4WfLyfi7a'
 const FRIEND = '9zgzjTUk44cV7jRERwAFA4xpjFEt1oP8hwDnq1hYo2dF'

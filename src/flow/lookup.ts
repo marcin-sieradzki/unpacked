@@ -6,20 +6,30 @@ import {
   unpackWallet,
   type AccountKind,
   type PriceStatus,
+  type Staking,
   type TokenAccount,
   type TokenInfo,
   type WalletPicture,
 } from '../model/wallet.ts'
 import { createStore, type Store } from './store.ts'
 
-export type { Holding, Logo, Steadiness, WalletPicture } from '../model/wallet.ts'
-export type { AccountKind, TokenAccount, TokenInfo }
+export type {
+  Holding,
+  Logo,
+  Stake,
+  StakeState,
+  Steadiness,
+  WalletPicture,
+} from '../model/wallet.ts'
+export type { AccountKind, Staking, TokenAccount, TokenInfo }
 
 /** What the lookup needs from the Solana reader. */
 export type LookupReads = {
   /** One `getAccountInfo`: what the address is, and a Wallet's SOL (ADR 0015). */
   classify(address: string): Promise<AccountKind>
   readTokenAccounts(owner: string): Promise<TokenAccount[]>
+  /** The Wallet's Stake accounts and the current epoch. */
+  readStaking(owner: string): Promise<Staking>
 }
 
 /** An address that is not a Wallet: a token mint, a program, a Token account or an app's. */
@@ -84,6 +94,7 @@ export function createLookup(deps: {
     if (!quietly) store.set({ kind: 'loading', address })
     let lamports: bigint
     let accounts: TokenAccount[]
+    let staking: Staking
     try {
       // One getAccountInfo first, so odd input costs one read (ADR 0015).
       const account = await deps.reader.classify(address)
@@ -93,14 +104,18 @@ export function createLookup(deps: {
         return
       }
       lamports = account.lamports
-      accounts = await deps.reader.readTokenAccounts(address)
+      // What the summary needs, side by side (ADR 0015).
+      ;[accounts, staking] = await Promise.all([
+        deps.reader.readTokenAccounts(address),
+        deps.reader.readStaking(address),
+      ])
     } catch {
       if (ticket === latest) store.set({ kind: 'busy', address })
       return
     }
     if (ticket !== latest) return
     const checkedAt = now()
-    if (lamports === 0n && accounts.length === 0) {
+    if (lamports === 0n && accounts.length === 0 && staking.accounts.length === 0) {
       store.set({ kind: 'empty', address, checkedAt })
       return
     }
@@ -109,7 +124,7 @@ export function createLookup(deps: {
     const tokens = new Map<string, TokenInfo>()
     const show = (prices: PriceStatus) => {
       if (ticket !== latest) return
-      const wallet = unpackWallet({ lamports, accounts, tokens, prices })
+      const wallet = unpackWallet({ lamports, accounts, tokens, prices, staking })
       store.set({ kind: 'loaded', address, wallet, checkedAt, refreshing: false })
     }
     show('checking')
