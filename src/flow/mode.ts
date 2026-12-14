@@ -2,13 +2,20 @@
 // and Connection, wired by the entry point; the View shows whichever is current. The demo is
 // entered from "Try with a demo wallet" or `?demo` and left through Exit demo.
 import type { Activity } from './activity.ts'
+import type { BasePanel } from './base.ts'
 import type { Connection } from './connection.ts'
 import type { DemoPrompt } from './demo-prompt.ts'
 import type { Lookup } from './lookup.ts'
 import type { Revoke } from './revoke.ts'
 import { createStore, type Store } from './store.ts'
 
-export type Flows = { lookup: Lookup; connection: Connection; activity: Activity; revoke: Revoke }
+export type Flows = {
+  lookup: Lookup
+  connection: Connection
+  activity: Activity
+  revoke: Revoke
+  base: BasePanel
+}
 export type DemoFlows = Flows & {
   /** The Demo wallet's own prompt, which a Demo Revoke opens. */
   prompt: DemoPrompt

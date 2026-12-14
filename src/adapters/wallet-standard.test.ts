@@ -269,4 +269,14 @@ describe('Wallet port over Wallet Standard', () => {
       reason: 'rejected',
     })
   })
+
+  it('names the connected wallet, so the Base panel shows only for Phantom', async () => {
+    const registry = fakeRegistry(fakeWallet('Backpack').wallet, fakeWallet('Phantom').wallet)
+    const port = createWalletStandardPort({ registry, storage: memoryStorage() })
+    expect(port.connectedName()).toBeNull()
+    await port.connect('Phantom')
+    expect(port.connectedName()).toBe('Phantom')
+    await port.disconnect()
+    expect(port.connectedName()).toBeNull()
+  })
 })

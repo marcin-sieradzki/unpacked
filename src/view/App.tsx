@@ -2,6 +2,7 @@ import { Button } from '@ui-sdk/react/button'
 import { lazy, Suspense, useState, useSyncExternalStore } from 'react'
 import { mine, shortAddress } from '../copy.ts'
 import type { Activity } from '../flow/activity.ts'
+import type { BasePanel } from '../flow/base.ts'
 import { onScreen, type Connection } from '../flow/connection.ts'
 import type { DemoPrompt } from '../flow/demo-prompt.ts'
 import type { Lookup } from '../flow/lookup.ts'
@@ -22,6 +23,7 @@ export function App({
   connection,
   activity,
   revoke,
+  base,
   demo,
   onLookUp,
   onDemo,
@@ -31,6 +33,7 @@ export function App({
   connection: Connection
   activity: Activity
   revoke: Revoke
+  base: BasePanel
   /** While the Demo wallet is on screen: the date its prices come from, and its own prompt. */
   demo: { pricesFrom: string; prompt: DemoPrompt } | null
   onLookUp: (input: string) => void
@@ -97,6 +100,7 @@ export function App({
           <WalletView
             state={shown}
             activity={activity}
+            base={onScreen(state, wallet) === 'connected' ? base : null}
             canTakeBack={onScreen(state, wallet) === 'connected'}
             onLookUp={lookUp}
             onRefresh={() => void lookup.refresh()}

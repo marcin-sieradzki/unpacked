@@ -470,3 +470,17 @@ export const activity = {
   other: 'Something else happened that Unpacked can’t put in plain words yet.',
   solscan: (signature: string) => `https://solscan.io/tx/${signature}`,
 }
+
+/** The Base panel (ADR 0013): read-only ETH and USDC on Base when the Connected wallet is Phantom. */
+export const base = {
+  title: 'Also in your Phantom: Base',
+  lead: 'Base is another network, separate from Solana, that Phantom also holds coins on. Unpacked only shows them here; it never moves them.',
+  show: 'Show Base balances',
+  asking: 'Say yes in Phantom…',
+  saidNo: 'You said no in Phantom, so nothing was shared. Try again any time.',
+  failed: "Base didn't answer just now.",
+  retry: 'Try again',
+  eth: { name: 'ETH', what: 'The money Base runs on, like SOL on Solana.' },
+  usdc: { name: 'USDC, a digital dollar', what: 'Meant to always be worth $1.' },
+  address: 'Your Base address',
+}

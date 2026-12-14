@@ -13,6 +13,7 @@ export function Root({ mode }: { mode: Mode }) {
       connection={current.flows.connection}
       activity={current.flows.activity}
       revoke={current.flows.revoke}
+      base={current.flows.base}
       demo={
         current.kind === 'demo' ? { pricesFrom: current.pricesFrom, prompt: current.prompt } : null
       }

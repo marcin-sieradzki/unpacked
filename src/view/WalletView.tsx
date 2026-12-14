@@ -1,10 +1,12 @@
 import { Button } from '@ui-sdk/react/button'
 import type { Activity as ActivityFlow } from '../flow/activity.ts'
+import type { BasePanel } from '../flow/base.ts'
 import { notice, shortAddress, wallet as words } from '../copy.ts'
 import type { LookupState, NotAWallet } from '../flow/lookup.ts'
 import type { RevokeRow } from '../flow/revoke.ts'
 import { Activity } from './Activity.tsx'
 import { AddressField } from './AddressField.tsx'
+import { BaseCard } from './BaseCard.tsx'
 import { cn } from './cn.ts'
 import { Holdings } from './Holdings.tsx'
 import { Icon, type IconName } from './icons.tsx'
@@ -80,6 +82,7 @@ const NO_APPROVALS: ReadonlyMap<string, never> = new Map<string, never>()
 export function WalletView({
   state,
   activity,
+  base,
   canTakeBack,
   onLookUp,
   onRefresh,
@@ -92,6 +95,8 @@ export function WalletView({
 }: {
   state: Shown
   activity: ActivityFlow
+  /** The Base panel, only while the Connected wallet is on screen; never for a Looked-up wallet. */
+  base: BasePanel | null
   /** The Connected wallet is on screen, so its Permissions can be taken back. */
   canTakeBack: boolean
   onLookUp: (input: string) => void
@@ -165,6 +170,7 @@ export function WalletView({
                 onTakeBackAll={onTakeBackAll}
               />
               <WordsCard />
+              {base && <BaseCard panel={base} />}
             </div>
           </div>
           <Activity activity={activity} />

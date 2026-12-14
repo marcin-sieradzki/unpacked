@@ -99,6 +99,19 @@ describe('Demo flows', () => {
     expect(pricesFrom).toBe('2026-12-14')
   })
 
+  it("shows the Demo wallet's fixed Base balances, without a prompt or a call to Base", async () => {
+    const fetch = vi.fn(async () => Response.json({}))
+    vi.stubGlobal('fetch', fetch)
+    const { connection, base } = createDemoFlows(instant)
+    await connection.start()
+    await vi.waitFor(() => expect(base.getState().kind).toBe('loaded'))
+    // 0.42 ETH in wei and 180.25 USDC with its 6 decimals.
+    expect(base.getState()).toMatchObject({
+      balances: { eth: 420_000_000_000_000_000n, usdc: 180_250_000n },
+    })
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
   it('shows the design’s three Permissions, the PYUSD line and their approval dates', async () => {
     const { lookup, connection } = createDemoFlows(instant)
     await connection.start()

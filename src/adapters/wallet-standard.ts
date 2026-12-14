@@ -42,7 +42,10 @@ function asWalletError(error: unknown): WalletError {
 export function createWalletStandardPort(deps: {
   registry: Wallets
   storage: KeyValueStorage
-}): WalletPort {
+}): WalletPort & {
+  /** The connected wallet's name, or null: the Base panel shows only for Phantom (ADR 0013). */
+  connectedName(): string | null
+} {
   const { registry, storage } = deps
   const accountListeners = new Set<(address: string | null) => void>()
 
@@ -114,6 +117,7 @@ export function createWalletStandardPort(deps: {
 
   return {
     wallets,
+    connectedName: () => connected?.wallet.name ?? null,
     onWalletsChange(listener) {
       const offs = [registry.on('register', listener), registry.on('unregister', listener)]
       return () => offs.forEach((off) => off())
