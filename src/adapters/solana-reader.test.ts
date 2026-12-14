@@ -2,6 +2,13 @@ import { describe, expect, it } from 'vitest'
 import getBalance from '../../fixtures/rpc/getBalance.json'
 import token2022Accounts from '../../fixtures/rpc/getTokenAccountsByOwner.token-2022.json'
 import tokenAccounts from '../../fixtures/rpc/getTokenAccountsByOwner.token.json'
+import appAccount from '../../fixtures/rpc/getAccountInfo.app-account.json'
+import nothing from '../../fixtures/rpc/getAccountInfo.empty.json'
+import wallet from '../../fixtures/rpc/getAccountInfo.json'
+import mint2022 from '../../fixtures/rpc/getAccountInfo.mint-2022.json'
+import mint from '../../fixtures/rpc/getAccountInfo.mint.json'
+import program from '../../fixtures/rpc/getAccountInfo.program.json'
+import tokenAccount from '../../fixtures/rpc/getAccountInfo.token-account.json'
 import { createSolanaReader } from './solana-reader.ts'
 
 const WALLET = '7Fq3dGMdXn4LZfh1WnNwmrSQaNt6Fb3JYm1CQKxNpVrB'
@@ -134,6 +141,58 @@ describe('Solana reader: Token accounts', () => {
     const error = { jsonrpc: '2.0', id: 1, error: { code: -32005, message: 'busy' } }
     await expect(
       createSolanaReader({ endpoint: '/api/rpc', fetch: fakeRpc(error).fetch }).readTokenAccounts(
+        WALLET,
+      ),
+    ).rejects.toThrow()
+  })
+})
+
+describe('Solana reader: what an address is (ADR 0015)', () => {
+  it('asks once, with getAccountInfo in jsonParsed', async () => {
+    const { fetch, requests } = fakeRpc(wallet)
+    await createSolanaReader({ endpoint: '/api/rpc', fetch }).classify(WALLET)
+    expect(requests).toEqual([
+      {
+        url: '/api/rpc',
+        body: {
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'getAccountInfo',
+          params: [WALLET, { encoding: 'jsonParsed', commitment: 'confirmed' }],
+        },
+      },
+    ])
+  })
+
+  it.each([
+    ['a Wallet with its SOL', wallet, { kind: 'wallet', lamports: 46_210_000_000n }],
+    [
+      'an address nothing was ever sent to as a Wallet with no SOL',
+      nothing,
+      { kind: 'wallet', lamports: 0n },
+    ],
+    ['a token mint', mint, { kind: 'mint' }],
+    ['a Token-2022 mint', mint2022, { kind: 'mint' }],
+    ['a program', program, { kind: 'program' }],
+    [
+      'a Token account, with the Wallet that owns it',
+      tokenAccount,
+      { kind: 'token-account', owner: WALLET },
+    ],
+    ['another app’s account', appAccount, { kind: 'app-account' }],
+  ])('tells %s', async (_label, answer, kind) => {
+    const reader = createSolanaReader({ endpoint: '/api/rpc', fetch: fakeRpc(answer).fetch })
+    expect(await reader.classify(WALLET)).toEqual(kind)
+  })
+
+  it('fails when the proxy is busy', async () => {
+    const error = {
+      jsonrpc: '2.0',
+      id: null,
+      error: { code: -32005, message: 'Too many requests' },
+    }
+    await expect(
+      createSolanaReader({ endpoint: '/api/rpc', fetch: fakeRpc(error, 429).fetch }).classify(
         WALLET,
       ),
     ).rejects.toThrow()

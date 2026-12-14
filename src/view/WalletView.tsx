@@ -1,20 +1,83 @@
 import { Button } from '@ui-sdk/react/button'
-import { wallet as words } from '../copy.ts'
-import type { LookupState } from '../flow/lookup.ts'
+import { notice, shortAddress, wallet as words } from '../copy.ts'
+import type { LookupState, NotAWallet } from '../flow/lookup.ts'
 import { AddressField } from './AddressField.tsx'
+import { cn } from './cn.ts'
 import { Holdings } from './Holdings.tsx'
+import { Icon, type IconName } from './icons.tsx'
+import { Notice } from './Notice.tsx'
 import { Summary } from './Summary.tsx'
 
-type Shown = Extract<LookupState, { kind: 'loading' | 'loaded' | 'failed' }>
+type Shown = Exclude<LookupState, { kind: 'start' | 'invalid' }>
+
+const ODD_ICONS: Record<NotAWallet['kind'], IconName> = {
+  mint: 'coins',
+  program: 'mark',
+  'token-account': 'coins',
+  'app-account': 'lock',
+}
+
+const actionClass =
+  'flex min-h-11 items-center gap-2 rounded-[14px] border border-line-2 bg-chip px-4 text-sm font-semibold whitespace-nowrap text-text'
+
+function RefreshButton({ onRefresh }: { onRefresh: () => void }) {
+  return (
+    <Button onClick={onRefresh} className={actionClass}>
+      <Icon name="refresh" size={16} strokeWidth={2.2} className="text-accent-text" />
+      {words.refresh}
+    </Button>
+  )
+}
+
+function NotAWalletNotice({
+  account,
+  onLookUp,
+}: {
+  account: NotAWallet
+  onLookUp: (input: string) => void
+}) {
+  const copy = notice[account.kind]
+  return (
+    <Notice
+      icon={ODD_ICONS[account.kind]}
+      title={copy.title}
+      actions={
+        account.kind === 'token-account' && (
+          <Button
+            onClick={() => onLookUp(account.owner)}
+            className={cn(
+              actionClass,
+              'bg-accent-grad border-0 text-accent-ink shadow-glow whitespace-normal',
+            )}
+          >
+            {notice.lookUpOwner}
+            <Icon name="arrow" size={16} strokeWidth={2.4} />
+          </Button>
+        )
+      }
+    >
+      <p className="m-0">{copy.text}</p>
+      {account.kind === 'token-account' && (
+        <p className="mt-2 mb-0 text-[13.5px] text-muted">
+          {notice.ownedBy}{' '}
+          <span className="font-number text-[12.5px] text-text-2">
+            {shortAddress(account.owner)}
+          </span>
+        </p>
+      )}
+    </Notice>
+  )
+}
 
 export function WalletView({
   state,
   onLookUp,
+  onRefresh,
 }: {
   state: Shown
   onLookUp: (input: string) => void
+  onRefresh: () => void
 }) {
-  const wallet = state.kind === 'loaded' ? state.wallet : null
   return (
     <div className="flex flex-col gap-3 md:gap-4">
       <AddressField
@@ -24,21 +87,37 @@ export function WalletView({
         onLookUp={onLookUp}
         className="md:hidden"
       />
-      {state.kind === 'failed' ? (
-        <section className="bg-card rounded-[22px] border border-line p-5 shadow-card">
-          <p className="mt-0 mb-3">{words.failed}</p>
-          <Button
-            onClick={() => onLookUp(state.address)}
-            className="min-h-11 rounded-[14px] border border-line-2 bg-chip px-4 text-sm font-semibold text-text"
-          >
-            {words.retry}
-          </Button>
-        </section>
+      {state.kind === 'busy' ? (
+        <Notice
+          icon="clock"
+          tone="warn"
+          title={notice.busy.title}
+          actions={<RefreshButton onRefresh={onRefresh} />}
+        >
+          <p className="m-0">{notice.busy.text}</p>
+        </Notice>
+      ) : state.kind === 'empty' ? (
+        <Notice
+          icon="search"
+          title={notice.empty.title}
+          actions={<RefreshButton onRefresh={onRefresh} />}
+        >
+          <p className="m-0">{notice.empty.text}</p>
+        </Notice>
+      ) : state.kind === 'not-a-wallet' ? (
+        <NotAWalletNotice account={state.account} onLookUp={onLookUp} />
       ) : (
         <>
-          <Summary address={state.address} wallet={wallet} />
+          <Summary
+            address={state.address}
+            wallet={state.kind === 'loaded' ? state.wallet : null}
+            checked={
+              state.kind === 'loaded' ? { at: state.checkedAt, refreshing: state.refreshing } : null
+            }
+            onRefresh={onRefresh}
+          />
           <div className="flex flex-col items-start gap-3 md:flex-row md:gap-4">
-            <Holdings wallet={wallet} />
+            <Holdings wallet={state.kind === 'loaded' ? state.wallet : null} />
           </div>
         </>
       )}

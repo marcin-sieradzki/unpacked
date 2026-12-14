@@ -54,7 +54,10 @@ function setup(options: Parameters<typeof fakePort>[0] & { hash?: string } = {})
   const wallet = fakePort(options)
   const location = { hash: options.hash ?? '' }
   const lookup = createLookup({
-    reader: { readSol: async () => 1n, readTokenAccounts: async () => [] },
+    reader: {
+      classify: async () => ({ kind: 'wallet', lamports: 1n }),
+      readTokenAccounts: async () => [],
+    },
     tokens: { read: async () => ({ failed: false }) },
     hash: { read: () => location.hash, write: (value) => (location.hash = value) },
   })

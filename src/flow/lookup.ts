@@ -4,6 +4,7 @@ import { isGuideMint } from '../model/token-guide.ts'
 import {
   mintsToRead,
   unpackWallet,
+  type AccountKind,
   type PriceStatus,
   type TokenAccount,
   type TokenInfo,
@@ -12,13 +13,17 @@ import {
 import { createStore, type Store } from './store.ts'
 
 export type { Holding, Logo, Steadiness, WalletPicture } from '../model/wallet.ts'
-export type { TokenAccount, TokenInfo }
+export type { AccountKind, TokenAccount, TokenInfo }
 
 /** What the lookup needs from the Solana reader. */
 export type LookupReads = {
-  readSol(address: string): Promise<bigint>
+  /** One `getAccountInfo`: what the address is, and a Wallet's SOL (ADR 0015). */
+  classify(address: string): Promise<AccountKind>
   readTokenAccounts(owner: string): Promise<TokenAccount[]>
 }
+
+/** An address that is not a Wallet: a token mint, a program, a Token account or an app's. */
+export type NotAWallet = Exclude<AccountKind, { kind: 'wallet' }>
 
 /** What the lookup needs from Jupiter tokens (ADR 0016). */
 export type TokenReads = {
@@ -38,46 +43,74 @@ export type LookupState =
   | { kind: 'start' }
   | { kind: 'invalid'; input: string }
   | { kind: 'loading'; address: string }
-  | { kind: 'loaded'; address: string; wallet: WalletPicture }
-  | { kind: 'failed'; address: string }
+  | {
+      kind: 'loaded'
+      address: string
+      wallet: WalletPicture
+      /** When the Snapshot was read, in ms since 1970. */
+      checkedAt: number
+      /** A Refresh is reading; the last Snapshot stays on screen meanwhile. */
+      refreshing: boolean
+    }
+  /** Odd input: the address is real but not a Wallet, so no Snapshot is read. */
+  | { kind: 'not-a-wallet'; address: string; account: NotAWallet }
+  /** A Wallet with no SOL and no Token accounts: "nothing in it right now". */
+  | { kind: 'empty'; address: string; checkedAt: number }
+  /** The proxy failed or limited the rate: the Solana connection is busy (ADR 0008). */
+  | { kind: 'busy'; address: string }
 
 export type Lookup = Store<LookupState> & {
   /** Looks up what the person typed; odd input never reaches the network. */
   lookUp(input: string): Promise<void>
   /** Loads the Wallet named in the hash, if any. */
   start(): Promise<void>
+  /** Reads the shown address again; a loaded Wallet stays on screen while it does. */
+  refresh(): Promise<void>
 }
 
 export function createLookup(deps: {
   reader: LookupReads
   tokens: TokenReads
   hash: HashPort
+  /** The clock for "checked just now"; Date.now unless a test passes its own. */
+  now?: () => number
 }): Lookup {
+  const now = deps.now ?? Date.now
   const store = createStore<LookupState>({ kind: 'start' })
   let latest = 0
 
-  async function load(address: string) {
+  async function load(address: string, quietly = false) {
     const ticket = ++latest
-    store.set({ kind: 'loading', address })
+    if (!quietly) store.set({ kind: 'loading', address })
     let lamports: bigint
     let accounts: TokenAccount[]
     try {
-      ;[lamports, accounts] = await Promise.all([
-        deps.reader.readSol(address),
-        deps.reader.readTokenAccounts(address),
-      ])
+      // One getAccountInfo first, so odd input costs one read (ADR 0015).
+      const account = await deps.reader.classify(address)
+      if (ticket !== latest) return
+      if (account.kind !== 'wallet') {
+        store.set({ kind: 'not-a-wallet', address, account })
+        return
+      }
+      lamports = account.lamports
+      accounts = await deps.reader.readTokenAccounts(address)
     } catch {
-      if (ticket === latest) store.set({ kind: 'failed', address })
+      if (ticket === latest) store.set({ kind: 'busy', address })
       return
     }
     if (ticket !== latest) return
+    const checkedAt = now()
+    if (lamports === 0n && accounts.length === 0) {
+      store.set({ kind: 'empty', address, checkedAt })
+      return
+    }
 
     // Holdings show at once and fill in as each chunk of token info lands (ADR 0016).
     const tokens = new Map<string, TokenInfo>()
     const show = (prices: PriceStatus) => {
       if (ticket !== latest) return
       const wallet = unpackWallet({ lamports, accounts, tokens, prices })
-      store.set({ kind: 'loaded', address, wallet })
+      store.set({ kind: 'loaded', address, wallet, checkedAt, refreshing: false })
     }
     show('checking')
     const { failed } = await deps.tokens.read(mintsToRead(accounts), {
@@ -106,6 +139,14 @@ export function createLookup(deps: {
     async start() {
       const address = new URLSearchParams(deps.hash.read().replace(/^#/, '')).get('a')?.trim()
       if (address && isSolanaAddress(address)) await load(address)
+    },
+    async refresh() {
+      const state = store.getState()
+      if (state.kind === 'start' || state.kind === 'invalid') return
+      if (state.kind === 'loaded') {
+        store.set({ ...state, refreshing: true })
+        await load(state.address, true)
+      } else await load(state.address)
     },
   }
 }

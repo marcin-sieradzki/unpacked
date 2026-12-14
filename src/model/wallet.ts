@@ -2,7 +2,7 @@
 // info from Jupiter in; Holdings with Steadiness, Small and unknown tokens, the Collectible count,
 // the total, the Steady share and the summary sentence out. Pure: no I/O.
 import type { TokenInfo } from '../adapters/jupiter-tokens.ts'
-import type { TokenAccount } from '../adapters/solana-reader.ts'
+import type { AccountKind, TokenAccount } from '../adapters/solana-reader.ts'
 import { category, summary as words } from '../copy.ts'
 import {
   NATIVE_SOL,
@@ -13,7 +13,7 @@ import {
   type Steadiness,
 } from './token-guide.ts'
 
-export type { TokenInfo, TokenAccount, Steadiness }
+export type { AccountKind, TokenInfo, TokenAccount, Steadiness }
 
 /** Where token info stands: still arriving, all in, or Jupiter could not be reached. */
 export type PriceStatus = 'checking' | 'ready' | 'unavailable'

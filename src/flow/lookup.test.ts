@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   createLookup,
+  type AccountKind,
   type LookupState,
   type TokenAccount,
   type TokenInfo,
@@ -48,30 +49,38 @@ function fakeTokens(failed = false) {
   return { tokens, asked }
 }
 
+const aWallet: AccountKind = { kind: 'wallet', lamports: 46_210_000_000n }
+
 function setup(
   hash = '',
-  readSol: (address: string) => Promise<bigint> = async () => 46_210_000_000n,
+  classify: (address: string) => Promise<AccountKind> = async () => aWallet,
   {
     tokens = fakeTokens().tokens,
     readTokenAccounts = async (): Promise<TokenAccount[]> => [usdcAccount],
+    clock = { now: 1_000_000 },
   } = {},
 ) {
   const reads: string[] = []
+  const tokenReads: string[] = []
   const location = { hash }
   const lookup = createLookup({
     reader: {
-      readSol: (address) => {
+      classify: (address) => {
         reads.push(address)
-        return readSol(address)
+        return classify(address)
       },
-      readTokenAccounts,
+      readTokenAccounts: (owner) => {
+        tokenReads.push(owner)
+        return readTokenAccounts()
+      },
     },
     tokens,
     hash: { read: () => location.hash, write: (value) => (location.hash = value) },
+    now: () => clock.now,
   })
   const states: LookupState[] = []
   lookup.subscribe(() => states.push(lookup.getState()))
-  return { lookup, reads, location, states }
+  return { lookup, reads, tokenReads, location, states, clock }
 }
 
 /** A state in a few words, for comparing sequences. */
@@ -155,28 +164,30 @@ describe('Lookup flow', () => {
     expect(lookup.getState()).toEqual({ kind: 'start' })
   })
 
-  it('says the read failed when the proxy does', async () => {
+  it('says the Solana connection is busy when the proxy fails or limits the rate', async () => {
     const { lookup } = setup('', async () => {
-      throw new Error('busy')
+      throw new Error('The proxy answered 429')
     })
     await lookup.lookUp(WALLET)
-    expect(lookup.getState()).toEqual({ kind: 'failed', address: WALLET })
+    expect(lookup.getState()).toEqual({ kind: 'busy', address: WALLET })
   })
 
-  it('says the read failed when the Token accounts can’t be read', async () => {
+  it('says the Solana connection is busy when the Token accounts can’t be read', async () => {
     const { lookup } = setup('', undefined, {
       readTokenAccounts: async () => {
         throw new Error('busy')
       },
     })
     await lookup.lookUp(WALLET)
-    expect(lookup.getState()).toEqual({ kind: 'failed', address: WALLET })
+    expect(lookup.getState()).toEqual({ kind: 'busy', address: WALLET })
   })
 
   it('keeps only the latest lookup when an older answer comes late', async () => {
-    let release: (value: bigint) => void = () => {}
+    let release: (lamports: bigint) => void = () => {}
     const { lookup } = setup('', (address) =>
-      address === WALLET ? new Promise((resolve) => (release = resolve)) : Promise.resolve(5n),
+      address === WALLET
+        ? new Promise((resolve) => (release = (lamports) => resolve({ kind: 'wallet', lamports })))
+        : Promise.resolve({ kind: 'wallet', lamports: 5n }),
     )
     const first = lookup.lookUp(WALLET)
     await lookup.lookUp(OTHER)
@@ -208,5 +219,133 @@ describe('Lookup flow', () => {
     const state = lookup.getState()
     expect(state).toMatchObject({ kind: 'loaded', address: OTHER })
     expect(state.kind === 'loaded' && state.wallet.summary).toBe('Adding up this wallet…')
+  })
+
+  it('remembers when the Wallet was checked', async () => {
+    const { lookup } = setup()
+    await lookup.lookUp(WALLET)
+    expect(lookup.getState()).toMatchObject({ kind: 'loaded', checkedAt: 1_000_000 })
+  })
+})
+
+describe('Lookup flow: odd input (ADR 0015)', () => {
+  it.each([
+    ['a token mint', { kind: 'mint' }],
+    ['a program', { kind: 'program' }],
+    ['another app’s account', { kind: 'app-account' }],
+    ['a Token account, with the Wallet that owns it', { kind: 'token-account', owner: OTHER }],
+  ] as const)('says it is %s, without reading a Snapshot', async (_label, account) => {
+    const { lookup, tokenReads, location } = setup('', async () => account)
+    await lookup.lookUp(WALLET)
+    expect(lookup.getState()).toEqual({ kind: 'not-a-wallet', address: WALLET, account })
+    expect(tokenReads).toEqual([])
+    expect(location.hash).toBe(`a=${WALLET}`)
+  })
+
+  it('says a Wallet with no SOL and no Token accounts has nothing in it right now', async () => {
+    const { lookup, tokenReads } = setup('', async () => ({ kind: 'wallet', lamports: 0n }), {
+      readTokenAccounts: async () => [],
+    })
+    await lookup.lookUp(WALLET)
+    expect(tokenReads).toEqual([WALLET])
+    expect(lookup.getState()).toEqual({ kind: 'empty', address: WALLET, checkedAt: 1_000_000 })
+  })
+
+  it('shows a Wallet with no SOL that still has Token accounts', async () => {
+    const { lookup } = setup('', async () => ({ kind: 'wallet', lamports: 0n }))
+    await lookup.lookUp(WALLET)
+    const state = lookup.getState()
+    expect(state.kind).toBe('loaded')
+    expect(state.kind === 'loaded' && state.wallet.holdings.map((h) => h.symbol)).toEqual(['USDC'])
+  })
+
+  it('shows a Wallet with SOL and no Token accounts', async () => {
+    const { lookup } = setup('', undefined, { readTokenAccounts: async () => [] })
+    await lookup.lookUp(WALLET)
+    expect(lookup.getState()).toMatchObject({ kind: 'loaded', address: WALLET })
+  })
+})
+
+describe('Lookup flow: Refresh', () => {
+  it('re-reads the loaded Wallet, keeping it on screen meanwhile', async () => {
+    let lamports = 46_210_000_000n
+    const { lookup, reads, states, clock } = setup('', async () => ({ kind: 'wallet', lamports }))
+    await lookup.lookUp(WALLET)
+    lamports = 1_000_000_000n
+    clock.now = 1_060_000
+    states.length = 0
+    await lookup.refresh()
+    expect(reads).toEqual([WALLET, WALLET])
+    expect(states[0]).toMatchObject({ kind: 'loaded', address: WALLET, refreshing: true })
+    expect(states.some((state) => state.kind === 'loading')).toBe(false)
+    const last = lookup.getState()
+    expect(last).toMatchObject({ kind: 'loaded', refreshing: false, checkedAt: 1_060_000 })
+    expect(
+      last.kind === 'loaded' && last.wallet.holdings.find((h) => h.symbol === 'SOL')?.amount,
+    ).toBe(1_000_000_000n)
+  })
+
+  it('says the connection is busy when a Refresh fails', async () => {
+    let fail = false
+    const { lookup } = setup('', async () => {
+      if (fail) throw new Error('The proxy answered 429')
+      return aWallet
+    })
+    await lookup.lookUp(WALLET)
+    fail = true
+    await lookup.refresh()
+    expect(lookup.getState()).toEqual({ kind: 'busy', address: WALLET })
+  })
+
+  it('tries again from busy and loads the Wallet once the connection answers', async () => {
+    let fail = true
+    const { lookup, states } = setup('', async () => {
+      if (fail) throw new Error('busy')
+      return aWallet
+    })
+    await lookup.lookUp(WALLET)
+    fail = false
+    states.length = 0
+    await lookup.refresh()
+    expect(states[0]).toEqual({ kind: 'loading', address: WALLET })
+    expect(lookup.getState()).toMatchObject({ kind: 'loaded', address: WALLET })
+  })
+
+  it('re-reads an empty Wallet, which may have just been sent something', async () => {
+    let accounts: TokenAccount[] = []
+    const { lookup } = setup('', async () => ({ kind: 'wallet', lamports: 0n }), {
+      readTokenAccounts: async () => accounts,
+    })
+    await lookup.lookUp(WALLET)
+    expect(lookup.getState().kind).toBe('empty')
+    accounts = [usdcAccount]
+    await lookup.refresh()
+    expect(lookup.getState()).toMatchObject({ kind: 'loaded', address: WALLET })
+  })
+
+  it('does nothing on the start screen or after odd input', async () => {
+    const { lookup, reads } = setup()
+    await lookup.refresh()
+    await lookup.lookUp('hello')
+    await lookup.refresh()
+    expect(reads).toEqual([])
+    expect(lookup.getState()).toEqual({ kind: 'invalid', input: 'hello' })
+  })
+
+  it('lets a newer lookup win over a Refresh still reading', async () => {
+    let release: () => void = () => {}
+    let slow = false
+    const { lookup } = setup('', (address) =>
+      slow && address === WALLET
+        ? new Promise((resolve) => (release = () => resolve(aWallet)))
+        : Promise.resolve(aWallet),
+    )
+    await lookup.lookUp(WALLET)
+    slow = true
+    const refreshing = lookup.refresh()
+    await lookup.lookUp(OTHER)
+    release()
+    await refreshing
+    expect(lookup.getState()).toMatchObject({ kind: 'loaded', address: OTHER })
   })
 })

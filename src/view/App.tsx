@@ -81,7 +81,7 @@ export function App({
           </div>
         )}
         {shown ? (
-          <WalletView state={shown} onLookUp={lookUp} />
+          <WalletView state={shown} onLookUp={lookUp} onRefresh={() => void lookup.refresh()} />
         ) : (
           <StartScreen
             invalidInput={state.kind === 'invalid' ? state.input : null}
