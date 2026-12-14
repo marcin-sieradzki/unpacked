@@ -85,3 +85,43 @@ describe('Demo flows', () => {
     expect(pricesFrom).toBe('2026-12-14')
   })
 })
+
+describe('Demo Activity', () => {
+  it('tells the Demo wallet’s 10 latest transactions in plain sentences, 3 first, 7 on Show more', async () => {
+    const { lookup, connection, activity } = createDemoFlows(instant)
+    await connection.start()
+    await vi.waitFor(() => {
+      const state = lookup.getState()
+      expect(state.kind === 'loaded' && state.wallet.prices).toBe('ready')
+      expect(activity.getState()).toMatchObject({ kind: 'ready', more: 'available' })
+    })
+    const first = activity.getState()
+    expect(first.kind === 'ready' && first.entries.map((e) => [e.text, e.cost])).toEqual([
+      ['You swapped 2.5 SOL for 391 USDC.', 'Network fee 0.000085 SOL, about 1¢'],
+      ['You received 1,200 USDC from 9zgz…o2dF.', 'Free for you'],
+      [
+        'Someone sent you a tiny amount, often bait. Don’t open links that come with it.',
+        'Free for you',
+      ],
+    ])
+
+    await activity.showMore()
+    const all = activity.getState()
+    expect(all).toMatchObject({ kind: 'ready', more: 'none' })
+    expect(all.kind === 'ready' && all.entries.slice(3).map((e) => [e.kind, e.text])).toEqual([
+      ['failed', 'Something you tried didn’t go through, so nothing moved.'],
+      [
+        'tiny-incoming',
+        'Someone sent you a tiny amount, often bait. Don’t open links that come with it.',
+      ],
+      ['staked', 'You staked 23 SOL with a validator.'],
+      ['permission-given', 'You gave an app (6dKA…npQD) permission to move all of your JUP.'],
+      ['sent', 'You sent 0.5 SOL to c2Zp…FfEt.'],
+      ['permission-given', 'You gave an app (9xQe…P4tR) permission to move up to 500 USDC.'],
+      [
+        'permission-given',
+        'You gave an app (HQXs…hwvV) permission to move one of your collectibles.',
+      ],
+    ])
+  })
+})

@@ -11,6 +11,7 @@ import { createJupiterTokens } from './adapters/jupiter-tokens.ts'
 import { getWallets } from '@wallet-standard/app'
 import { createSolanaReader } from './adapters/solana-reader.ts'
 import { createWalletStandardPort } from './adapters/wallet-standard.ts'
+import { createActivity } from './flow/activity.ts'
 import { createConnection } from './flow/connection.ts'
 import { createLookup } from './flow/lookup.ts'
 import { createMode } from './flow/mode.ts'
@@ -33,6 +34,9 @@ const lookup = createLookup({
   },
 })
 
+// Activity reads once the summary is on screen, bounded (ADR 0015).
+const activity = createActivity({ reader, lookup })
+
 // Wallets are found through Wallet Standard; a returning visit reconnects silently, never with a
 // prompt (ADR 0011).
 const connection = createConnection({
@@ -51,7 +55,7 @@ const connection = createConnection({
 // The real Wallet starts only when it is on screen; the demo's code loads only when it starts, and
 // never calls the proxy or Jupiter (ADR 0009).
 const mode = createMode({
-  real: { lookup, connection },
+  real: { lookup, connection, activity },
   loadDemo: () => import('./demo.ts').then(({ createDemoFlows }) => createDemoFlows()),
   query: {
     read: () => new URLSearchParams(location.search).has('demo'),

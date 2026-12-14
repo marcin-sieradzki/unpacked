@@ -1,6 +1,8 @@
 import { Button } from '@ui-sdk/react/button'
+import type { Activity as ActivityFlow } from '../flow/activity.ts'
 import { notice, shortAddress, wallet as words } from '../copy.ts'
 import type { LookupState, NotAWallet } from '../flow/lookup.ts'
+import { Activity } from './Activity.tsx'
 import { AddressField } from './AddressField.tsx'
 import { cn } from './cn.ts'
 import { Holdings } from './Holdings.tsx'
@@ -71,10 +73,12 @@ function NotAWalletNotice({
 
 export function WalletView({
   state,
+  activity,
   onLookUp,
   onRefresh,
 }: {
   state: Shown
+  activity: ActivityFlow
   onLookUp: (input: string) => void
   onRefresh: () => void
 }) {
@@ -119,6 +123,7 @@ export function WalletView({
           <div className="flex flex-col items-start gap-3 md:flex-row md:gap-4">
             <Holdings wallet={state.kind === 'loaded' ? state.wallet : null} />
           </div>
+          <Activity activity={activity} />
         </>
       )}
     </div>

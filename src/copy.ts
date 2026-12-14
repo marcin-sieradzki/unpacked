@@ -271,3 +271,73 @@ export const notice = {
     text: 'Unpacked couldn’t read this wallet just now. Nothing is wrong with the wallet. Refresh in a moment.',
   },
 }
+
+/** Base units as a decimal string for display only (ADR 0007): 46210000000n, 9 → "46.21". */
+export function amountText(amount: bigint, decimals: number, maxFraction = 4): string {
+  const scale = 10n ** BigInt(decimals)
+  const whole = amount / scale
+  const fraction = (amount % scale)
+    .toString()
+    .padStart(decimals, '0')
+    .slice(0, maxFraction)
+    .replace(/0+$/, '')
+  const grouped = whole.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+  return fraction ? `${grouped}.${fraction}` : grouped
+}
+
+/** About so many dollars, for a fee: less than 1¢, about 2¢, about $1.20. */
+const aboutCents = (usd: number) =>
+  usd < 0.01
+    ? 'less than 1¢'
+    : usd < 1
+      ? `about ${Math.round(usd * 100)}¢`
+      : `about $${usd.toFixed(2)}`
+
+/** Activity (ADR 0015): one plain sentence for each recent transaction, and what it cost. */
+export const activity = {
+  title: 'What happened lately',
+  loading: 'Reading what happened lately…',
+  none: 'Nothing has happened in this wallet yet.',
+  failedToLoad: 'Unpacked couldn’t read what happened lately. Refresh in a moment.',
+  /** When it happened, in local time: "Today, 13:42", "Yesterday, 08:31", "Nov 28". */
+  when: (at: number, now: number) => {
+    const date = new Date(at * 1000)
+    const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+    const daysAgo = Math.round((day(new Date(now)) - day(date)) / 86_400_000)
+    const time = date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+    if (daysAgo === 0) return `Today, ${time}`
+    if (daysAgo === 1) return `Yesterday, ${time}`
+    return date.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      ...(date.getFullYear() === new Date(now).getFullYear() ? {} : { year: 'numeric' }),
+    })
+  },
+  unknownWhen: 'Recently',
+  flagged: 'Worth a look',
+  showMore: 'Show more',
+  showMoreFailed: 'Couldn’t read more. Try again',
+  loadingMore: 'Reading more…',
+  solscanLabel: 'See it on Solscan',
+  free: 'Free for you',
+  fee: (sol: string, usd: number | null) =>
+    `Network fee ${sol} SOL${usd === null ? '' : `, ${aboutCents(usd)}`}`,
+  received: (what: string, from: string | null) =>
+    `You received ${what}${from ? ` from ${from}` : ''}.`,
+  swapped: (gave: string, got: string) => `You swapped ${gave} for ${got}.`,
+  sent: (what: string, to: string | null) => `You sent ${what}${to ? ` to ${to}` : ''}.`,
+  failed: 'Something you tried didn’t go through, so nothing moved.',
+  gave: (app: string | null, what: string) =>
+    `You gave ${app ? `an app (${app})` : 'an app'} permission to move ${what}.`,
+  allOf: (token: string) => `all of your ${token}`,
+  upTo: (amount: string) => `up to ${amount}`,
+  aCollectible: 'one of your collectibles',
+  someTokens: 'some of your tokens',
+  tookBack: (token: string | null) =>
+    `You took back an app’s permission to move your ${token ?? 'tokens'}.`,
+  staked: (sol: string | null) => `You staked ${sol ? `${sol} SOL` : 'SOL'} with a validator.`,
+  tiny: 'Someone sent you a tiny amount, often bait. Don’t open links that come with it.',
+  unverified: (symbol: string) => `“${symbol}” (not verified)`,
+  other: 'Something else happened that Unpacked can’t put in plain words yet.',
+  solscan: (signature: string) => `https://solscan.io/tx/${signature}`,
+}

@@ -47,6 +47,10 @@ export type LookupState =
       kind: 'loaded'
       address: string
       wallet: WalletPicture
+      /** The Snapshot's Token accounts. */
+      accounts: TokenAccount[]
+      /** Token info from Jupiter so far, by mint; it fills in as chunks land (ADR 0016). */
+      tokens: ReadonlyMap<string, TokenInfo>
       /** When the Snapshot was read, in ms since 1970. */
       checkedAt: number
       /** A Refresh is reading; the last Snapshot stays on screen meanwhile. */
@@ -110,7 +114,15 @@ export function createLookup(deps: {
     const show = (prices: PriceStatus) => {
       if (ticket !== latest) return
       const wallet = unpackWallet({ lamports, accounts, tokens, prices })
-      store.set({ kind: 'loaded', address, wallet, checkedAt, refreshing: false })
+      store.set({
+        kind: 'loaded',
+        address,
+        wallet,
+        accounts,
+        tokens: new Map(tokens),
+        checkedAt,
+        refreshing: false,
+      })
     }
     show('checking')
     const { failed } = await deps.tokens.read(mintsToRead(accounts), {

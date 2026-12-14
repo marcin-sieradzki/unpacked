@@ -542,7 +542,9 @@ function transactionSpecs(): TxSpec[] {
       ],
     },
     {
-      // A friend sent you 1,200 USDC; they paid the fee.
+      // A friend sent you 1,200 USDC; they paid the fee. Their wallet app made sure your USDC
+      // account exists first (createIdempotent), which names your Wallet in the transaction, so
+      // it is in your signatures (getSignaturesForAddress lists only transactions naming you).
       signature:
         '2Ab3ErLSeLoMoumVsbTieiSdG4Up8euxesQSLQYmhUsBPpMdAKV9J9BSdpuirN8y1J7FTvJxTwc32ukyREQ3Zvn2',
       at: at('2026-12-14T12:10:00Z'),
@@ -551,14 +553,25 @@ function transactionSpecs(): TxSpec[] {
         { pubkey: FRIEND, signer: true, writable: true },
         { pubkey: FRIEND_USDC, writable: true },
         { pubkey: T.usdc, writable: true },
+        { pubkey: W },
         { pubkey: USDC },
+        { pubkey: SYSTEM_PROGRAM },
         { pubkey: TOKEN_PROGRAM },
+        { pubkey: ASSOCIATED_TOKEN_PROGRAM },
       ],
       tokens: [
         { account: FRIEND_USDC, mint: USDC, owner: FRIEND, decimals: 6, delta: -1_200_000_000n },
         { account: T.usdc, mint: USDC, owner: W, decimals: 6, delta: 1_200_000_000n },
       ],
       instructions: [
+        parsed('spl-associated-token-account', ASSOCIATED_TOKEN_PROGRAM, 'createIdempotent', {
+          source: FRIEND,
+          account: T.usdc,
+          wallet: W,
+          mint: USDC,
+          systemProgram: SYSTEM_PROGRAM,
+          tokenProgram: TOKEN_PROGRAM,
+        }),
         parsed('spl-token', TOKEN_PROGRAM, 'transferChecked', {
           source: FRIEND_USDC,
           mint: USDC,
