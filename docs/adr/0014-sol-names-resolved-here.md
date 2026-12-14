@@ -1,0 +1,3 @@
+# .sol names are resolved here, forward only
+
+A .sol name is resolved without the Bonfida SDK: the name account address is derived from the SHA-256 of the SNS hash prefix and the name, under the `.sol` parent, and read with `getAccountInfo`; its owner (bytes 32 to 64) is the Wallet. The resolved address is always shown beside the name, and a name held as an NFT says "This name is held as a collectible; paste the address instead". There is no reverse lookup: the header shows a name only when the person typed one. The resolver is tested against Captures of real names; if it proves wrong it is cut to address-only, since a wrong Wallet is worse than none.

@@ -1,0 +1,5 @@
+# Activity and approval dates are read lazily and bounded
+
+Helius' free plan is 1M credits a month at 10 requests a second, and every visitor spends from it. So a lookup reads first what the summary needs (SOL, Token accounts, Stake accounts, epoch), then the 10 latest signatures and only the 3 transactions shown; "Show more" reads the other 7. Approval dates are read only for visible Permissions (ADR 0004). Each Activity sentence comes from the Wallet's own balance changes and instructions: received, sent, swapped A for B, gave a Permission (flagged), took a Permission back, staked, failed, a tiny incoming amount ("Someone sent you a tiny amount, often bait"), or "Something else happened" with a Solscan link. A Network fee is shown only when this Wallet paid it.
+
+Odd input is answered before a Snapshot: invalid base58 or length never calls the RPC; one `getAccountInfo` tells a token mint, a program, a Token account (with a button to look up its owner) or another app's account from a Wallet; "nothing in it right now" is said only after the Token accounts also come back empty.

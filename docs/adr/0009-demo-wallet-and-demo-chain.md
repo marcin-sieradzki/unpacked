@@ -1,0 +1,5 @@
+# Demo is a Demo wallet on a Demo chain that answers in RPC shapes
+
+Recruiters and reviewers without a funded wallet must see every part, Revoke included. The Demo wallet's Snapshot is hand-made in the real RPC response shapes with real mints, so the whole pipeline runs on it: real Token guide text and real logos, Permissions of every level (one red on JUP, one amber on USDC, one green Known delegate on a Collectible), a Stake account, a Liquid staking token, Small and unknown tokens and Activity. The Demo chain answers the Solana reader's calls from it; token info and prices come from a Jupiter Capture, labelled "Prices from <date>". The demo's red Permission may say the site was reported as a scam, as an example; production never does (ADR 0004).
+
+A Demo Revoke opens a small Demo wallet prompt that looks like Unpacked, not like Phantom, with Approve and Reject; the Demo chain removes the Delegate after about 1.5 s. Demo is entered from "Try with a demo wallet" or `?demo`, shows the amber "Demo wallet · nothing is sent" strip, and is left through Exit demo. It never calls the proxy or Jupiter and keeps its changes in memory only.
