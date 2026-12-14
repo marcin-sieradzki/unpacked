@@ -1,0 +1,63 @@
+// The lookup: from what the person typed (or the hash, ADR 0010) to a loaded Wallet.
+import { isSolanaAddress } from '../model/address.ts'
+import { createStore, type Store } from './store.ts'
+
+/** What the lookup needs from the Solana reader. */
+export type LookupReads = {
+  readSol(address: string): Promise<bigint>
+}
+
+/** The URL hash without its `#`, so the address never reaches a server (ADR 0010). */
+export type HashPort = {
+  read(): string
+  write(value: string): void
+}
+
+export type LookupState =
+  | { kind: 'start' }
+  | { kind: 'invalid'; input: string }
+  | { kind: 'loading'; address: string }
+  | { kind: 'loaded'; address: string; lamports: bigint }
+  | { kind: 'failed'; address: string }
+
+export type Lookup = Store<LookupState> & {
+  /** Looks up what the person typed; odd input never reaches the network. */
+  lookUp(input: string): Promise<void>
+  /** Loads the Wallet named in the hash, if any. */
+  start(): Promise<void>
+}
+
+export function createLookup(deps: { reader: LookupReads; hash: HashPort }): Lookup {
+  const store = createStore<LookupState>({ kind: 'start' })
+  let latest = 0
+
+  async function load(address: string) {
+    const ticket = ++latest
+    store.set({ kind: 'loading', address })
+    try {
+      const lamports = await deps.reader.readSol(address)
+      if (ticket === latest) store.set({ kind: 'loaded', address, lamports })
+    } catch {
+      if (ticket === latest) store.set({ kind: 'failed', address })
+    }
+  }
+
+  return {
+    getState: store.getState,
+    subscribe: store.subscribe,
+    async lookUp(input) {
+      const address = input.trim()
+      if (!isSolanaAddress(address)) {
+        latest += 1
+        store.set({ kind: 'invalid', input })
+        return
+      }
+      deps.hash.write(`a=${address}`)
+      await load(address)
+    },
+    async start() {
+      const address = new URLSearchParams(deps.hash.read().replace(/^#/, '')).get('a')?.trim()
+      if (address && isSolanaAddress(address)) await load(address)
+    },
+  }
+}
