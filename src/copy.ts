@@ -15,6 +15,19 @@ export const header = {
   connectedLabel: (short: string) => `Wallet ${short}, disconnect`,
   demo: 'Demo wallet',
   demoLabel: 'Demo wallet, exit demo',
+  code: 'Code on GitHub',
+  site: 'marcinsieradzki.com',
+  siteLabel: "Marcin Sieradzki's site",
+}
+
+export const footer = {
+  about:
+    'A portfolio project by Marcin Sieradzki. Unaudited, and it never asks for your secret phrase.',
+}
+
+export const links = {
+  code: 'https://github.com/marcin-sieradzki/unpacked',
+  site: 'https://www.marcinsieradzki.com',
 }
 
 export const connect = {
