@@ -12,6 +12,33 @@ export const header = {
   connectShort: 'Connect',
   connectLabel: 'Connect wallet',
   themeTo: (theme: 'light' | 'dark') => `Switch to ${theme} theme`,
+  connectedLabel: (short: string) => `Wallet ${short}, disconnect`,
+  demo: 'Demo wallet',
+  demoLabel: 'Demo wallet, exit demo',
+}
+
+export const connect = {
+  title: 'Connect a wallet',
+  lead: 'Unpacked asks your wallet for its address only. Nothing can move without you saying yes in the wallet.',
+  close: 'Close',
+  waiting: (wallet: string) => `Say yes in ${wallet} to share your address…`,
+  rejected: (wallet: string) =>
+    `You said no in ${wallet}, so nothing was shared. Try again any time.`,
+  failed: (wallet: string) => `${wallet} didn't answer. Unlock it and try again.`,
+  noneTitle: 'No Solana wallet in this browser yet',
+  noneDesk:
+    'Install Phantom, then come back to this page. Or look around with the demo wallet first.',
+  nonePhone:
+    'Open Unpacked inside the Phantom app to connect. Or look around with the demo wallet.',
+  getPhantom: 'Get Phantom',
+  openInPhantom: 'Open in Phantom',
+  demo: 'Try with a demo wallet',
+  safe: 'Unpacked never asks for your secret phrase.',
+}
+
+export const mine = {
+  lookingAt: (short: string) => `You're looking at ${short}, not your connected wallet.`,
+  show: 'Show my wallet',
 }
 
 export const field = {
