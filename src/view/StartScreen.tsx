@@ -72,7 +72,7 @@ export function StartScreen({
             onLookUp={onLookUp}
           />
           <div className="mt-3 flex max-w-[560px] flex-wrap gap-2.5">
-            <Button className="bg-accent-grad h-[52px] flex-[1_1_100%] rounded-2xl px-6 text-base font-semibold whitespace-nowrap text-accent-ink shadow-glow md:flex-none">
+            <Button className="bg-accent-grad h-[52px] border-0 flex-[1_1_100%] rounded-2xl px-6 text-base font-semibold whitespace-nowrap text-accent-ink shadow-glow md:flex-none">
               {start.connect}
             </Button>
             <Button className="flex h-[52px] flex-[1_1_100%] items-center justify-center gap-[9px] rounded-2xl border border-line-2 bg-chip pr-[22px] pl-[18px] text-base font-semibold whitespace-nowrap text-text md:flex-none">

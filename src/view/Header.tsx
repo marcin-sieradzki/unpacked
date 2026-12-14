@@ -42,7 +42,7 @@ export function Header({
       )}
       <Button
         aria-label={header.connectLabel}
-        className="bg-accent-grad h-11 flex-none rounded-full px-[18px] text-sm font-semibold whitespace-nowrap text-accent-ink shadow-glow"
+        className="bg-accent-grad h-11 flex-none rounded-full border-0 px-[18px] text-sm font-semibold whitespace-nowrap text-accent-ink shadow-glow"
       >
         <span className="hidden md:inline">{header.connect}</span>
         <span className="md:hidden">{header.connectShort}</span>
