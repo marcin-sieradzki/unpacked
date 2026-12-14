@@ -69,7 +69,7 @@ function Row({
       }
     >
       <AccordionHeader className="m-0 text-base font-normal">
-        <AccordionTrigger className="group flex min-h-16 w-full cursor-pointer items-start gap-3 rounded-[18px] border-0 bg-transparent px-3 py-[11px] text-left text-text md:items-center">
+        <AccordionTrigger className="group flex min-h-16 w-full cursor-pointer items-start gap-3 rounded-[18px] border-0 bg-transparent px-3 py-[11px] text-left text-base font-normal text-text md:items-center">
           {logo}
           <span className="min-w-0 flex-1">
             <span className="flex items-baseline gap-2.5 text-base font-semibold">
@@ -93,7 +93,7 @@ function Row({
           />
         </AccordionTrigger>
       </AccordionHeader>
-      <AccordionPanel className="flex flex-col gap-2.5 pt-0.5 pr-4 pb-4 pl-4 text-[15px] leading-[1.55] md:pl-[66px]">
+      <AccordionPanel className="flex flex-col gap-2.5 text-text pt-0.5 pr-4 pb-4 pl-4 text-[15px] leading-[1.55] md:pl-[66px]">
         {children}
       </AccordionPanel>
     </AccordionItem>
@@ -169,7 +169,7 @@ export function Holdings({ wallet }: { wallet: WalletPicture | null }) {
       {wallet === null ? (
         <p className="mx-1 mt-0 mb-2 text-sm text-muted">{walletWords.loading}</p>
       ) : (
-        <Accordion collapsible className="flex flex-col gap-1.5">
+        <Accordion collapsible className="flex max-w-none flex-col gap-1.5 border-0">
           {wallet.holdings.map((h) => (
             <Row
               key={h.id}
