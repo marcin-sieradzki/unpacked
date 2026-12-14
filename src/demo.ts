@@ -6,9 +6,12 @@ import { DEMO_EXAMPLE_DELEGATES, DEMO_KNOWN_DELEGATES } from './adapters/demo-sn
 import { createDemoTokens, DEMO_PRICES_FROM } from './adapters/demo-tokens.ts'
 import { createDemoWalletPort } from './adapters/demo-wallet.ts'
 import { createSolanaReader } from './adapters/solana-reader.ts'
+import { buildTransaction } from './adapters/transaction.ts'
 import { createActivity } from './flow/activity.ts'
 import { createConnection } from './flow/connection.ts'
+import { createDemoPrompt } from './flow/demo-prompt.ts'
 import { createLookup } from './flow/lookup.ts'
+import { createRevoke } from './flow/revoke.ts'
 import type { DemoFlows } from './flow/mode.ts'
 import { KNOWN_DELEGATES } from './model/known-delegates.ts'
 
@@ -32,7 +35,18 @@ export function createDemoFlows(
       examples: DEMO_EXAMPLE_DELEGATES,
     },
   })
-  const connection = createConnection({ port: createDemoWalletPort(), lookup })
+  // A Demo Revoke asks in the Demo wallet's own prompt, and the Demo chain applies it (ADR 0009).
+  const prompt = createDemoPrompt()
+  const port = createDemoWalletPort({ chain, ask: prompt.ask })
+  const connection = createConnection({ port, lookup })
   const activity = createActivity({ reader, lookup })
-  return { lookup, connection, activity, pricesFrom: DEMO_PRICES_FROM }
+  const revoke = createRevoke({
+    reader,
+    wallet: port,
+    build: buildTransaction,
+    lookup,
+    connection,
+    sleep: options.sleep,
+  })
+  return { lookup, connection, activity, revoke, prompt, pricesFrom: DEMO_PRICES_FROM }
 }

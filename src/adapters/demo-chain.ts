@@ -16,6 +16,11 @@ export type DemoChain = {
   fetch: Fetch
   /** Removes the Delegate from a Token account, as a confirmed Revoke would. */
   removeDelegate(tokenAccount: string): void
+  /**
+   * Takes a signed Revoke transaction for these Token accounts: its signature at once, and the
+   * Delegates gone after about 1.5 s, when `getSignatureStatuses` says confirmed.
+   */
+  submit(tokenAccounts: readonly string[]): string
   /** The Snapshot as it stands now. */
   snapshot: DemoSnapshot
 }
@@ -69,7 +74,26 @@ function toJson(value: unknown): string {
 const parsedInfo = (account: RpcAccount) =>
   (account.data as { parsed?: { info?: Record<string, unknown>; type?: string } }).parsed
 
-function answer(snapshot: DemoSnapshot, method: string, params: unknown[]): unknown {
+/** How long the Demo chain takes to confirm a Revoke, in ms (ADR 0009). */
+export const DEMO_CONFIRM_MS = 1500
+
+const ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'
+
+/** A made-up signature in a real one's shape: 64 bytes in base58. */
+function demoSignature(n: number): string {
+  let value = 0n
+  for (let i = 0; i < 64; i++) value = (value << 8n) | BigInt((n * 131 + i * 37 + 17) & 255)
+  let text = ''
+  while (value > 0n) {
+    text = ALPHABET[Number(value % 58n)] + text
+    value /= 58n
+  }
+  return text
+}
+
+type Chain = { snapshot: DemoSnapshot; confirmed: ReadonlySet<string> }
+
+function answer({ snapshot, confirmed }: Chain, method: string, params: unknown[]): unknown {
   const [first, second] = params
   const config = (params.at(-1) ?? {}) as Record<string, unknown>
   switch (method) {
@@ -144,6 +168,23 @@ function answer(snapshot: DemoSnapshot, method: string, params: unknown[]): unkn
           lastValidBlockHeight: snapshot.epoch.blockHeight + 150,
         },
       }
+    case 'simulateTransaction':
+      return { context: context(snapshot), value: { err: null, logs: [], unitsConsumed: 2_900 } }
+    case 'getSignatureStatuses': {
+      const value = (first as string[]).map((signature) =>
+        confirmed.has(signature)
+          ? {
+              slot: snapshot.epoch.absoluteSlot,
+              confirmations: 0,
+              err: null,
+              confirmationStatus: 'confirmed',
+            }
+          : null,
+      )
+      return { context: context(snapshot), value }
+    }
+    case 'getBlockHeight':
+      return snapshot.epoch.blockHeight
     case 'getAssetBatch': {
       const ids = (first as { ids?: string[] } | undefined)?.ids ?? []
       return ids.map((id) => snapshot.assets.get(id) ?? null)
@@ -156,6 +197,8 @@ function answer(snapshot: DemoSnapshot, method: string, params: unknown[]): unkn
 export function createDemoChain(options: DemoChainOptions): DemoChain {
   const snapshot = createDemoSnapshot()
   const delay = options.delay ?? realisticDelay()
+  const confirmed = new Set<string>()
+  let sent = 0
 
   function respond(call: Call) {
     try {
@@ -165,12 +208,24 @@ export function createDemoChain(options: DemoChainOptions): DemoChain {
         : call.params && typeof call.params === 'object'
           ? [call.params]
           : []
-      return { jsonrpc: '2.0', id: call.id ?? null, result: answer(snapshot, call.method, params) }
+      return {
+        jsonrpc: '2.0',
+        id: call.id ?? null,
+        result: answer({ snapshot, confirmed }, call.method, params),
+      }
     } catch (error) {
       const { code, message } =
         error instanceof CallError ? error : { code: -32603, message: 'Internal error' }
       return { jsonrpc: '2.0', id: call.id ?? null, error: { code, message } }
     }
+  }
+
+  function removeDelegate(tokenAccount: string) {
+    const account = snapshot.accounts.get(tokenAccount)
+    const info = account && parsedInfo(account)?.info
+    if (!info) return
+    delete info.delegate
+    delete info.delegatedAmount
   }
 
   return {
@@ -184,12 +239,14 @@ export function createDemoChain(options: DemoChainOptions): DemoChain {
         headers: { 'content-type': 'application/json' },
       })
     },
-    removeDelegate(tokenAccount) {
-      const account = snapshot.accounts.get(tokenAccount)
-      const info = account && parsedInfo(account)?.info
-      if (!info) return
-      delete info.delegate
-      delete info.delegatedAmount
+    removeDelegate,
+    submit(tokenAccounts) {
+      const signature = demoSignature(++sent)
+      void options.sleep(DEMO_CONFIRM_MS).then(() => {
+        for (const tokenAccount of tokenAccounts) removeDelegate(tokenAccount)
+        confirmed.add(signature)
+      })
+      return signature
     },
   }
 }

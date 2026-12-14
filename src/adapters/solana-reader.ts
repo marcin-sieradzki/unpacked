@@ -10,7 +10,7 @@ export type SolanaReaderOptions = {
 }
 
 export const TOKEN_PROGRAM = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'
-export const TOKEN_2022_PROGRAM = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PE6Ka8sbHw9NA3t'
+export const TOKEN_2022_PROGRAM = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb'
 
 /** One Token account, empty ones included (they can still carry a Permission, ADR 0004). */
 export type TokenAccount = {
@@ -178,6 +178,32 @@ export type SolanaReader = {
   readSignatures(address: string, limit?: number): Promise<Signature[]>
   /** Those transactions only, in the order asked, at most 5 to a request. */
   readTransactions(signatures: string[]): Promise<Transaction[]>
+} & RevokeReads
+
+/** A transaction's fate so far, from `getSignatureStatuses`. */
+export type SignatureStatus = 'unknown' | 'processed' | 'confirmed' | 'failed'
+
+/** What a Revoke needs from Solana (ADR 0005); the proxy allows each of these (ADR 0008). */
+export type RevokeReads = {
+  /** The blockhash a new transaction is built on, and the block height after which it expires. */
+  latestBlockhash(): Promise<{ blockhash: string; lastValidBlockHeight: number }>
+  /** Simulates an unsigned transaction: null when it would succeed, else Solana's error. */
+  simulate(transaction: Uint8Array): Promise<unknown>
+  signatureStatus(signature: string): Promise<SignatureStatus>
+  blockHeight(): Promise<number>
+  /** Those Token accounts as they are now, null for one that is gone, at most 20 to a call. */
+  readTokenAccountsAt(addresses: readonly string[]): Promise<Map<string, TokenAccount | null>>
+}
+
+const toBase64 = (bytes: Uint8Array) => {
+  let text = ''
+  for (const byte of bytes) text += String.fromCharCode(byte)
+  return btoa(text)
+}
+
+const TOKEN_PROGRAMS: Readonly<Record<string, TokenAccount['program']>> = {
+  [TOKEN_PROGRAM]: 'token',
+  [TOKEN_2022_PROGRAM]: 'token-2022',
 }
 
 export class RpcError extends Error {}
@@ -435,6 +461,65 @@ export function createSolanaReader(options: SolanaReaderOptions): SolanaReader {
         keys.forEach((key, n) => facts.set(key, toFacts(values[n] ?? null)))
       }
       return facts
+    },
+    async latestBlockhash() {
+      const result = (await call('getLatestBlockhash', [{ commitment: 'confirmed' }])) as {
+        value?: { blockhash?: unknown; lastValidBlockHeight?: unknown }
+      }
+      const { blockhash, lastValidBlockHeight } = result.value ?? {}
+      if (typeof blockhash !== 'string' || typeof lastValidBlockHeight !== 'number')
+        throw new RpcError('No blockhash')
+      return { blockhash, lastValidBlockHeight }
+    },
+    async simulate(transaction) {
+      const result = (await call('simulateTransaction', [
+        toBase64(transaction),
+        {
+          encoding: 'base64',
+          // Unsigned, and on the blockhash it will be signed with (ADR 0005).
+          sigVerify: false,
+          replaceRecentBlockhash: false,
+          commitment: 'confirmed',
+        },
+      ])) as { value?: { err?: unknown } }
+      if (!result.value) throw new RpcError('No simulation')
+      return result.value.err ?? null
+    },
+    async signatureStatus(signature) {
+      const result = (await call('getSignatureStatuses', [[signature]])) as {
+        value?: ({ err?: unknown; confirmationStatus?: unknown } | null)[]
+      }
+      if (!Array.isArray(result.value)) throw new RpcError('No statuses')
+      const status = result.value[0]
+      if (!status) return 'unknown'
+      if (status.err) return 'failed'
+      return status.confirmationStatus === 'processed' ? 'processed' : 'confirmed'
+    },
+    async blockHeight() {
+      const result = await call('getBlockHeight', [{ commitment: 'confirmed' }])
+      if (typeof result !== 'number') throw new RpcError('No block height')
+      return result
+    },
+    async readTokenAccountsAt(addresses) {
+      const accounts = new Map<string, TokenAccount | null>()
+      for (const keys of chunks(addresses, MULTIPLE_ACCOUNTS_CAP)) {
+        const result = (await call('getMultipleAccounts', [
+          keys,
+          { encoding: 'jsonParsed', commitment: 'confirmed' },
+        ])) as { value?: unknown }
+        if (!Array.isArray(result.value) || result.value.length !== keys.length)
+          throw new RpcError('No accounts list')
+        const values = result.value as ({ owner?: unknown } | null)[]
+        keys.forEach((pubkey, n) => {
+          const account = values[n] ?? null
+          const program = account && TOKEN_PROGRAMS[String(account.owner)]
+          accounts.set(
+            pubkey,
+            program ? toTokenAccount({ pubkey, account } as ParsedTokenAccount, program) : null,
+          )
+        })
+      }
+      return accounts
     },
     async readCollectibleNames(mints) {
       const names = new Map<string, string>()

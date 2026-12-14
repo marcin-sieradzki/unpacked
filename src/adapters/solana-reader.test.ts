@@ -78,7 +78,7 @@ describe('Solana reader', () => {
 
 describe('Solana reader: Token accounts', () => {
   const TOKEN = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'
-  const TOKEN_2022 = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PE6Ka8sbHw9NA3t'
+  const TOKEN_2022 = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb'
 
   function byProgram() {
     const programs: string[] = []
@@ -226,7 +226,7 @@ describe('Solana reader: Delegates, mints and Collectibles for Permissions (ADR 
         [
           PYUSD,
           {
-            owner: 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PE6Ka8sbHw9NA3t',
+            owner: 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb',
             permanentDelegate: '2apBGMsS6ti9RyF5TwQTDswXBWskiJP2LD4cUEDqYJjk',
           },
         ],
@@ -489,5 +489,83 @@ describe('Solana reader: Activity, bounded (ADR 0015)', () => {
       (failed.result as { transaction: { signatures: string[] } }).transaction.signatures[0]!,
     ])
     expect(tx).toMatchObject({ failed: true, fee: 45_000n })
+  })
+})
+
+describe('Solana reader: a Revoke’s calls (ADR 0005)', () => {
+  const result = (value: unknown) => ({ jsonrpc: '2.0', id: 1, result: value })
+
+  it('simulates the unsigned bytes as base64, without checking signatures or swapping the blockhash', async () => {
+    const { fetch, requests } = fakeRpc(
+      result({ context: { slot: 1 }, value: { err: null, logs: [] } }),
+    )
+    const reader = createSolanaReader({ endpoint: '/api/rpc', fetch })
+    expect(await reader.simulate(Uint8Array.of(1, 2, 255))).toBeNull()
+    expect(requests[0]!.body).toMatchObject({
+      method: 'simulateTransaction',
+      params: [
+        'AQL/',
+        expect.objectContaining({
+          encoding: 'base64',
+          sigVerify: false,
+          replaceRecentBlockhash: false,
+        }),
+      ],
+    })
+  })
+
+  it('gives back the error of a simulation that would fail', async () => {
+    const err = { InstructionError: [0, { Custom: 4 }] }
+    const { fetch } = fakeRpc(result({ context: { slot: 1 }, value: { err, logs: [] } }))
+    expect(
+      await createSolanaReader({ endpoint: '/api/rpc', fetch }).simulate(Uint8Array.of(1)),
+    ).toEqual(err)
+  })
+
+  it('reads a signature’s status: unknown, processed, confirmed, finalized or failed', async () => {
+    const status = async (value: unknown) => {
+      const { fetch } = fakeRpc(result({ context: { slot: 1 }, value: [value] }))
+      return createSolanaReader({ endpoint: '/api/rpc', fetch }).signatureStatus('sig')
+    }
+    expect(await status(null)).toBe('unknown')
+    expect(await status({ err: null, confirmationStatus: 'processed' })).toBe('processed')
+    expect(await status({ err: null, confirmationStatus: 'confirmed' })).toBe('confirmed')
+    expect(await status({ err: null, confirmationStatus: 'finalized' })).toBe('confirmed')
+    expect(
+      await status({ err: { InstructionError: [0, 'X'] }, confirmationStatus: 'confirmed' }),
+    ).toBe('failed')
+  })
+
+  it('reads the latest blockhash and the block height', async () => {
+    const blockhash = {
+      blockhash: 'BXZmbD1Z2HfgsXRCoZgG8GndeBwJUdi5WCEbzyzs1BWD',
+      lastValidBlockHeight: 300,
+    }
+    const one = fakeRpc(result({ context: { slot: 1 }, value: blockhash }))
+    expect(await createSolanaReader({ endpoint: '/', fetch: one.fetch }).latestBlockhash()).toEqual(
+      blockhash,
+    )
+    const two = fakeRpc(result(299))
+    expect(await createSolanaReader({ endpoint: '/', fetch: two.fetch }).blockHeight()).toBe(299)
+  })
+
+  it('reads touched Token accounts again, under either program, null for one that is gone', async () => {
+    const [usdc] = tokenAccounts.result.value
+    const [pyusd] = token2022Accounts.result.value
+    const { fetch, requests } = fakeRpc(
+      result({ context: { slot: 1 }, value: [usdc!.account, pyusd!.account, null] }),
+    )
+    const accounts = await createSolanaReader({ endpoint: '/', fetch }).readTokenAccountsAt([
+      usdc!.pubkey,
+      pyusd!.pubkey,
+      'gone',
+    ])
+    expect(requests[0]!.body).toMatchObject({
+      method: 'getMultipleAccounts',
+      params: [[usdc!.pubkey, pyusd!.pubkey, 'gone'], { encoding: 'jsonParsed' }],
+    })
+    expect(accounts.get(usdc!.pubkey)).toMatchObject({ program: 'token', decimals: 6 })
+    expect(accounts.get(pyusd!.pubkey)).toMatchObject({ program: 'token-2022' })
+    expect(accounts.get('gone')).toBeNull()
   })
 })

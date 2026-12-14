@@ -9,7 +9,7 @@ const USDC_ACCOUNT = 'DEdycSZFZrJRxDP4sSpJ8W58hF4uUbRkaDVCdDCVRtXQ'
 const APP = '9xQez46RfAc3UhBJWtKFppwU8jH2mQZjQ8FJqd81P4tR'
 const JUP_ACCOUNT = 'H3zAaEW4SuqkrBEqvKftdvRsHuTEpHTWLTazXzj7duEE'
 const OTHER = '6dKA8RPEi71bnpTAyYfhrTk3hwuNYmk36sTPot1bnpQD'
-const TOKEN_2022 = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PE6Ka8sbHw9NA3t'
+const TOKEN_2022 = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb'
 
 const inner = toTransaction('inner', capture.result as Parameters<typeof toTransaction>[1])
 

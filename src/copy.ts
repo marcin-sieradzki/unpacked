@@ -264,6 +264,52 @@ export const permissions = {
   takeBack: 'Take permission back',
   cancelListing: 'Cancel listing',
   connectToTakeBack: 'Connect this wallet to take it back',
+  takeBackAll: (count: number) => `Take back all ${count}`,
+}
+
+/** Taking a Permission back (ADR 0005): the confirm sheet and each state of the row. */
+export const revoke = {
+  title: 'Take this permission back?',
+  titleAll: (count: number) => `Take back ${count} permissions?`,
+  /** What the wallet will show, said before it does (ADR 0005). */
+  onlyRemoves: 'This only removes a permission. Nothing is sent.',
+  whatThenAll: 'The apps can’t move these tokens any more. Your tokens stay where they are.',
+  whatThen: 'The app can’t move this token any more. Your tokens stay where they are.',
+  approveIn: (demo: boolean) =>
+    demo
+      ? 'The demo wallet will ask you to approve it.'
+      : 'Your wallet will ask you to approve it. It costs a network fee of 0.000005 SOL, a tiny fraction of a cent.',
+  confirm: 'Take it back',
+  confirmAll: (count: number) => `Take back ${count}`,
+  cancel: 'Not now',
+  close: 'Close',
+  checking: 'Checking it with Solana…',
+  waiting: 'Approve it in your wallet…',
+  confirming: 'Taking it back on Solana…',
+  done: 'Permission taken back.',
+  rejected: 'You said no in your wallet, so nothing changed.',
+  failed: {
+    'would-fail': 'Solana turned it down, so nothing changed.',
+    wallet: 'Your wallet couldn’t send it, so nothing changed.',
+    connection: 'The Solana connection is busy. Refresh in a moment to see if it went through.',
+  },
+  expired: 'It took too long, so Solana dropped it and nothing changed.',
+  tryAgain: 'Try again',
+}
+
+/** The Demo wallet's own prompt (ADR 0009): Unpacked's look, never Phantom's. */
+export const demoPrompt = {
+  name: 'Demo wallet',
+  title: 'Approve this request?',
+  from: 'Unpacked asks to',
+  what: (count: number) =>
+    count === 1 ? 'Take back 1 permission' : `Take back ${count} permissions`,
+  change: 'Apps lose permission to move these tokens. No tokens move.',
+  fee: 'Network fee',
+  feeValue: '0.000005 SOL',
+  pretend: 'A pretend wallet: nothing is really sent.',
+  approve: 'Approve',
+  reject: 'Reject',
 }
 
 export const holdings = {

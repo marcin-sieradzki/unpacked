@@ -3,17 +3,22 @@
 // entered from "Try with a demo wallet" or `?demo` and left through Exit demo.
 import type { Activity } from './activity.ts'
 import type { Connection } from './connection.ts'
+import type { DemoPrompt } from './demo-prompt.ts'
 import type { Lookup } from './lookup.ts'
+import type { Revoke } from './revoke.ts'
 import { createStore, type Store } from './store.ts'
 
-export type Flows = { lookup: Lookup; connection: Connection; activity: Activity }
+export type Flows = { lookup: Lookup; connection: Connection; activity: Activity; revoke: Revoke }
 export type DemoFlows = Flows & {
+  /** The Demo wallet's own prompt, which a Demo Revoke opens. */
+  prompt: DemoPrompt
   /** The date of the Jupiter Capture the demo's prices come from, as an ISO date. */
   pricesFrom: string
 }
 
 export type ModeState =
-  { kind: 'real'; flows: Flows } | { kind: 'demo'; flows: Flows; pricesFrom: string }
+  | { kind: 'real'; flows: Flows }
+  | { kind: 'demo'; flows: Flows; prompt: DemoPrompt; pricesFrom: string }
 
 /** `?demo` in the URL: a query, not the hash, since it says nothing about anyone (ADR 0010). */
 export type DemoQuery = {
@@ -59,10 +64,10 @@ export function createMode(deps: {
   }
 
   async function enterDemo() {
-    entering ??= deps.loadDemo().then(async ({ pricesFrom, ...flows }) => {
+    entering ??= deps.loadDemo().then(async ({ pricesFrom, prompt, ...flows }) => {
       entering = null
       query.write(true)
-      store.set({ kind: 'demo', flows, pricesFrom })
+      store.set({ kind: 'demo', flows, prompt, pricesFrom })
       await flows.connection.start()
     })
     await entering

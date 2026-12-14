@@ -1,19 +1,27 @@
 import { Button } from '@ui-sdk/react/button'
-import { useState, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useState, useSyncExternalStore } from 'react'
 import { mine, shortAddress } from '../copy.ts'
 import type { Activity } from '../flow/activity.ts'
 import { onScreen, type Connection } from '../flow/connection.ts'
+import type { DemoPrompt } from '../flow/demo-prompt.ts'
 import type { Lookup } from '../flow/lookup.ts'
+import type { Revoke } from '../flow/revoke.ts'
 import { ConnectDialog } from './ConnectDialog.tsx'
 import { DemoStrip } from './DemoStrip.tsx'
 import { Header, type HeaderWallet } from './Header.tsx'
 import { StartScreen } from './StartScreen.tsx'
 import { WalletView } from './WalletView.tsx'
 
+// Only the demo shows it, so it loads with the demo (ADR 0013).
+const DemoWalletPrompt = lazy(() =>
+  import('./DemoWalletPrompt.tsx').then(({ DemoWalletPrompt }) => ({ default: DemoWalletPrompt })),
+)
+
 export function App({
   lookup,
   connection,
   activity,
+  revoke,
   demo,
   onLookUp,
   onDemo,
@@ -22,14 +30,16 @@ export function App({
   lookup: Lookup
   connection: Connection
   activity: Activity
-  /** While the Demo wallet is on screen: the date its prices come from. */
-  demo: { pricesFrom: string } | null
+  revoke: Revoke
+  /** While the Demo wallet is on screen: the date its prices come from, and its own prompt. */
+  demo: { pricesFrom: string; prompt: DemoPrompt } | null
   onLookUp: (input: string) => void
   onDemo: () => void
   onExitDemo: () => void
 }) {
   const state = useSyncExternalStore(lookup.subscribe, lookup.getState)
   const wallet = useSyncExternalStore(connection.subscribe, connection.getState)
+  const revokes = useSyncExternalStore(revoke.subscribe, revoke.getState)
   const [connecting, setConnecting] = useState(false)
   const lookUp = onLookUp
   const shown = state.kind === 'start' || state.kind === 'invalid' ? null : state
@@ -91,6 +101,12 @@ export function App({
             onLookUp={lookUp}
             onRefresh={() => void lookup.refresh()}
             onPermissionVisible={(tokenAccount) => void lookup.findApprovalDate(tokenAccount)}
+            revokes={revokes.rows}
+            // Read on each render: it follows the lookup and the Revokes, both subscribed above.
+            takeBackAllCount={revoke.takeBackAllCount()}
+            demo={demo !== null}
+            onTakeBack={(tokenAccount) => void revoke.takeBack(tokenAccount)}
+            onTakeBackAll={() => void revoke.takeBackAll()}
           />
         ) : (
           <StartScreen
@@ -101,6 +117,11 @@ export function App({
           />
         )}
       </main>
+      {demo && (
+        <Suspense>
+          <DemoWalletPrompt prompt={demo.prompt} />
+        </Suspense>
+      )}
       <ConnectDialog
         open={connecting}
         state={wallet}

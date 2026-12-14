@@ -69,7 +69,7 @@ describe('RPC proxy', () => {
   })
 
   const TOKEN = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'
-  const TOKEN_2022 = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PE6Ka8sbHw9NA3t'
+  const TOKEN_2022 = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb'
   const STAKE = 'Stake11111111111111111111111111111111111111'
   const keys = (n: number) => Array.from({ length: n }, () => WALLET)
   const stakeFilters = [{ dataSize: 200 }, { memcmp: { offset: 44, bytes: WALLET } }]

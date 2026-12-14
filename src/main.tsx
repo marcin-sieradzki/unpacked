@@ -10,11 +10,13 @@ import { createRoot } from 'react-dom/client'
 import { createJupiterTokens } from './adapters/jupiter-tokens.ts'
 import { getWallets } from '@wallet-standard/app'
 import { createSolanaReader } from './adapters/solana-reader.ts'
+import { buildTransaction } from './adapters/transaction.ts'
 import { createWalletStandardPort } from './adapters/wallet-standard.ts'
 import { createActivity } from './flow/activity.ts'
 import { createConnection } from './flow/connection.ts'
 import { createLookup } from './flow/lookup.ts'
 import { createMode } from './flow/mode.ts'
+import { createRevoke } from './flow/revoke.ts'
 import { KNOWN_DELEGATES } from './model/known-delegates.ts'
 import { Root } from './view/Root.tsx'
 
@@ -41,23 +43,32 @@ const activity = createActivity({ reader, lookup })
 
 // Wallets are found through Wallet Standard; a returning visit reconnects silently, never with a
 // prompt (ADR 0011).
-const connection = createConnection({
-  port: createWalletStandardPort({
-    registry: getWallets(),
-    // Read lazily: a browser that blocks storage throws on touching localStorage at all.
-    storage: {
-      getItem: (key) => localStorage.getItem(key),
-      setItem: (key, value) => localStorage.setItem(key, value),
-      removeItem: (key) => localStorage.removeItem(key),
-    },
-  }),
+const port = createWalletStandardPort({
+  registry: getWallets(),
+  // Read lazily: a browser that blocks storage throws on touching localStorage at all.
+  storage: {
+    getItem: (key) => localStorage.getItem(key),
+    setItem: (key, value) => localStorage.setItem(key, value),
+    removeItem: (key) => localStorage.removeItem(key),
+  },
+})
+const connection = createConnection({ port, lookup })
+
+// Revoke is built here, simulated through the proxy and signed and sent by the wallet (ADR 0005);
+// web3.js loads only when the first one is built (ADR 0013).
+const revoke = createRevoke({
+  reader,
+  wallet: port,
+  build: buildTransaction,
   lookup,
+  connection,
+  sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
 })
 
 // The real Wallet starts only when it is on screen; the demo's code loads only when it starts, and
 // never calls the proxy or Jupiter (ADR 0009).
 const mode = createMode({
-  real: { lookup, connection, activity },
+  real: { lookup, connection, activity, revoke },
   loadDemo: () => import('./demo.ts').then(({ createDemoFlows }) => createDemoFlows()),
   query: {
     read: () => new URLSearchParams(location.search).has('demo'),

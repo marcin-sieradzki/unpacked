@@ -1,7 +1,8 @@
 import { Button } from '@ui-sdk/react/button'
 import type { Activity as ActivityFlow } from '../flow/activity.ts'
 import { notice, shortAddress, wallet as words } from '../copy.ts'
-import type { LookupState, NotAWallet, Permission } from '../flow/lookup.ts'
+import type { LookupState, NotAWallet } from '../flow/lookup.ts'
+import type { RevokeRow } from '../flow/revoke.ts'
 import { Activity } from './Activity.tsx'
 import { AddressField } from './AddressField.tsx'
 import { cn } from './cn.ts'
@@ -83,7 +84,11 @@ export function WalletView({
   onLookUp,
   onRefresh,
   onPermissionVisible,
+  revokes,
+  takeBackAllCount,
+  demo,
   onTakeBack,
+  onTakeBackAll,
 }: {
   state: Shown
   activity: ActivityFlow
@@ -92,8 +97,13 @@ export function WalletView({
   onLookUp: (input: string) => void
   onRefresh: () => void
   onPermissionVisible: (tokenAccount: string) => void
-  /** Left unwired until the Revoke ticket. */
-  onTakeBack?: (permission: Permission) => void
+  /** The Revokes started, by Token account. */
+  revokes: ReadonlyMap<string, RevokeRow>
+  takeBackAllCount: number
+  /** The Demo wallet is on screen. */
+  demo: boolean
+  onTakeBack: (tokenAccount: string) => void
+  onTakeBackAll: () => void
 }) {
   return (
     <div className="flex flex-col gap-3 md:gap-4">
@@ -146,8 +156,12 @@ export function WalletView({
                 approvals={state.kind === 'loaded' ? state.approvals : NO_APPROVALS}
                 checkedAt={state.kind === 'loaded' ? state.checkedAt : 0}
                 canTakeBack={canTakeBack}
+                revokes={revokes}
+                takeBackAllCount={takeBackAllCount}
+                demo={demo}
                 onVisible={onPermissionVisible}
                 onTakeBack={onTakeBack}
+                onTakeBackAll={onTakeBackAll}
               />
               <WordsCard />
             </div>

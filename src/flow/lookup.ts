@@ -110,6 +110,11 @@ export type Lookup = Store<LookupState> & {
   refresh(): Promise<void>
   /** Dates the Permission on this Token account, once; call it when the Permission is on screen. */
   findApprovalDate(tokenAccount: string): Promise<void>
+  /**
+   * Puts Token accounts read again after a Revoke into the Snapshot, without a full reload; null
+   * for one that is gone (ADR 0005).
+   */
+  replaceTokenAccounts(updated: ReadonlyMap<string, TokenAccount | null>): void
 }
 
 export function createLookup(deps: {
@@ -129,6 +134,8 @@ export function createLookup(deps: {
   const store = createStore<LookupState>({ kind: 'start' })
   let latest = 0
   let approvals = new Map<string, ApprovalDate>()
+  /** Swaps Token accounts in the loaded Snapshot and shows it again; set once a Wallet is loaded. */
+  let replaceAccounts: ((updated: ReadonlyMap<string, TokenAccount | null>) => void) | null = null
 
   /** The rest of a Permission's story beside the Token accounts; a failed read leaves it unknown. */
   async function readAccess(accounts: TokenAccount[]): Promise<AccessFacts | undefined> {
@@ -158,6 +165,7 @@ export function createLookup(deps: {
 
   async function load(address: string, quietly = false) {
     const ticket = ++latest
+    replaceAccounts = null
     if (!quietly) store.set({ kind: 'loading', address })
     let lamports: bigint
     let accounts: TokenAccount[]
@@ -208,6 +216,13 @@ export function createLookup(deps: {
       })
     }
     show()
+    replaceAccounts = (updated) => {
+      accounts = accounts.flatMap((account) => {
+        const next = updated.has(account.address) ? updated.get(account.address) : account
+        return next ? [next] : []
+      })
+      show()
+    }
     await Promise.all([
       deps.tokens
         .read(mintsToRead(accounts), {
@@ -290,5 +305,8 @@ export function createLookup(deps: {
       } else await load(state.address)
     },
     findApprovalDate,
+    replaceTokenAccounts(updated) {
+      replaceAccounts?.(updated)
+    },
   }
 }

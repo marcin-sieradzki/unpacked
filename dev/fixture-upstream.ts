@@ -12,7 +12,7 @@ const capture = (name: string) =>
 
 type Call = { id?: unknown; method: string; params?: unknown[] }
 
-const TOKEN_2022 = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PE6Ka8sbHw9NA3t'
+const TOKEN_2022 = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb'
 
 /** Dev addresses that stand for each odd-input case, by address. */
 const oddInput = JSON.parse(

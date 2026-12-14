@@ -15,6 +15,11 @@ const PATHS = {
   close: 'M6 6l12 12M18 6L6 18',
   refresh: 'M20 12a8 8 0 11-2.34-5.66M20 4v5h-5',
   external: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5',
+  check: 'M5 12.5l4.5 4.5L19 7.5',
+  /** Three quarters of a ring: turned with `animate-spin` while something is under way. */
+  busy: 'M12 3a9 9 0 109 9',
+  alert:
+    'M12 8v5M12 16.5v.01M10.3 3.9L2.4 18a2 2 0 001.7 3h15.8a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z',
 } as const
 
 export type IconName = keyof typeof PATHS

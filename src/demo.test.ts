@@ -188,3 +188,82 @@ describe('Demo Activity', () => {
     ])
   })
 })
+
+describe('Demo Revoke', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  async function loadedDemo() {
+    const fetch = vi.fn(async () => Response.json({}))
+    vi.stubGlobal('fetch', fetch)
+    const sleeps: number[] = []
+    const flows = createDemoFlows({ sleep: async (ms) => void sleeps.push(ms) })
+    await flows.connection.start()
+    await vi.waitFor(() => {
+      const state = flows.lookup.getState()
+      expect(state.kind === 'loaded' && state.wallet.permissions && state.wallet.prices).toBe(
+        'ready',
+      )
+    })
+    const state = flows.lookup.getState()
+    if (state.kind !== 'loaded') throw new Error('not loaded')
+    return { ...flows, fetch, sleeps, wallet: state.wallet }
+  }
+
+  /** Answers the Demo wallet prompt as soon as it opens. */
+  function answerPrompt(prompt: ReturnType<typeof createDemoFlows>['prompt'], approve: boolean) {
+    const asked: number[] = []
+    prompt.subscribe(() => {
+      const state = prompt.getState()
+      if (state.kind !== 'open') return
+      asked.push(state.count)
+      if (approve) prompt.approve()
+      else prompt.reject()
+    })
+    return asked
+  }
+
+  it('takes the red Permission back through the Demo wallet prompt and lowers Things to check', async () => {
+    const demo = await loadedDemo()
+    const red = demo.wallet.permissions![0]!
+    const asked = answerPrompt(demo.prompt, true)
+
+    await demo.revoke.takeBack(red.tokenAccount)
+
+    expect(asked).toEqual([1])
+    expect(demo.revoke.getState().rows.get(red.tokenAccount)?.status).toEqual({ kind: 'done' })
+    // The Demo chain removes the Delegate after about 1.5 s.
+    expect(demo.sleeps).toContain(1500)
+    const after = demo.lookup.getState()
+    if (after.kind !== 'loaded') throw new Error('not loaded')
+    expect(after.wallet.permissions!.map((p) => p.level)).toEqual(['amber', 'green'])
+    expect(after.wallet.thingsToCheck).toBe(1)
+    expect(after.wallet.summary).toContain('2 apps can still move some of your tokens')
+    expect(demo.fetch).not.toHaveBeenCalled()
+  })
+
+  it('leaves the Permission where it was when the person rejects it in the Demo wallet prompt', async () => {
+    const demo = await loadedDemo()
+    const red = demo.wallet.permissions![0]!
+    answerPrompt(demo.prompt, false)
+
+    await demo.revoke.takeBack(red.tokenAccount)
+
+    expect(demo.revoke.getState().rows.get(red.tokenAccount)?.status).toEqual({ kind: 'rejected' })
+    const after = demo.lookup.getState()
+    expect(after.kind === 'loaded' && after.wallet.thingsToCheck).toBe(2)
+  })
+
+  it('takes back both red and amber Permissions in one transaction, approved once', async () => {
+    const demo = await loadedDemo()
+    const asked = answerPrompt(demo.prompt, true)
+    expect(demo.revoke.takeBackAllCount()).toBe(2)
+
+    await demo.revoke.takeBackAll()
+
+    expect(asked).toEqual([2])
+    const after = demo.lookup.getState()
+    if (after.kind !== 'loaded') throw new Error('not loaded')
+    expect(after.wallet.permissions!.map((p) => p.level)).toEqual(['green'])
+    expect(after.wallet.thingsToCheck).toBe(0)
+  })
+})
