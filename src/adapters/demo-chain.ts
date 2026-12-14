@@ -26,7 +26,7 @@ export type DemoChainOptions = {
   delay?: (method: string) => number
 }
 
-type Call = { jsonrpc: '2.0'; id?: unknown; method: string; params?: unknown[] }
+type Call = { jsonrpc: '2.0'; id?: unknown; method: string; params?: unknown[] | object }
 
 class CallError extends Error {
   constructor(
@@ -159,7 +159,12 @@ export function createDemoChain(options: DemoChainOptions): DemoChain {
 
   function respond(call: Call) {
     try {
-      const params = Array.isArray(call.params) ? call.params : []
+      // DAS methods take one object of named params; JSON-RPC ones a list.
+      const params = Array.isArray(call.params)
+        ? call.params
+        : call.params && typeof call.params === 'object'
+          ? [call.params]
+          : []
       return { jsonrpc: '2.0', id: call.id ?? null, result: answer(snapshot, call.method, params) }
     } catch (error) {
       const { code, message } =

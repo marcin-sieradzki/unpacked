@@ -54,6 +54,8 @@
   --neg: #ff8a7a;
   --neg-bg: rgba(255, 138, 122, 0.11);
   --neg-line: rgba(255, 138, 122, 0.38);
+  --neg-ink: #2b0a05;
+  --pos-line: rgba(62, 230, 160, 0.38);
   --off: rgba(255, 255, 255, 0.09);
   --off-ink: #9ca7bb;
 }
@@ -106,6 +108,8 @@
   --neg: #be2d2d;
   --neg-bg: #fce9e7;
   --neg-line: #ebb3ae;
+  --neg-ink: #ffffff;
+  --pos-line: #a9dec4;
   --off: #e1e5ee;
   --off-ink: #4f5a70;
 }
@@ -192,6 +196,8 @@
   --color-neg: var(--neg);
   --color-neg-bg: var(--neg-bg);
   --color-neg-line: var(--neg-line);
+  --color-neg-ink: var(--neg-ink);
+  --color-pos-line: var(--pos-line);
   --color-off: var(--off);
   --color-off-ink: var(--off-ink);
   --color-demo-line: var(--demo-line);

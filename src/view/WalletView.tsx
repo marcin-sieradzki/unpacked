@@ -1,12 +1,14 @@
 import { Button } from '@ui-sdk/react/button'
 import { notice, shortAddress, wallet as words } from '../copy.ts'
-import type { LookupState, NotAWallet } from '../flow/lookup.ts'
+import type { LookupState, NotAWallet, Permission } from '../flow/lookup.ts'
 import { AddressField } from './AddressField.tsx'
 import { cn } from './cn.ts'
 import { Holdings } from './Holdings.tsx'
 import { Icon, type IconName } from './icons.tsx'
 import { Notice } from './Notice.tsx'
+import { Permissions } from './Permissions.tsx'
 import { Summary } from './Summary.tsx'
+import { WordsCard } from './WordsCard.tsx'
 
 type Shown = Exclude<LookupState, { kind: 'start' | 'invalid' }>
 
@@ -69,14 +71,24 @@ function NotAWalletNotice({
   )
 }
 
+const NO_APPROVALS: ReadonlyMap<string, never> = new Map<string, never>()
+
 export function WalletView({
   state,
+  canTakeBack,
   onLookUp,
   onRefresh,
+  onPermissionVisible,
+  onTakeBack,
 }: {
   state: Shown
+  /** The Connected wallet is on screen, so its Permissions can be taken back. */
+  canTakeBack: boolean
   onLookUp: (input: string) => void
   onRefresh: () => void
+  onPermissionVisible: (tokenAccount: string) => void
+  /** Left unwired until the Revoke ticket. */
+  onTakeBack?: (permission: Permission) => void
 }) {
   return (
     <div className="flex flex-col gap-3 md:gap-4">
@@ -118,6 +130,17 @@ export function WalletView({
           />
           <div className="flex flex-col items-start gap-3 md:flex-row md:gap-4">
             <Holdings wallet={state.kind === 'loaded' ? state.wallet : null} />
+            <div className="box-border flex w-full min-w-0 flex-col gap-3 md:w-[430px] md:flex-none md:gap-4">
+              <Permissions
+                permissions={state.kind === 'loaded' ? state.wallet.permissions : null}
+                approvals={state.kind === 'loaded' ? state.approvals : NO_APPROVALS}
+                checkedAt={state.kind === 'loaded' ? state.checkedAt : 0}
+                canTakeBack={canTakeBack}
+                onVisible={onPermissionVisible}
+                onTakeBack={onTakeBack}
+              />
+              <WordsCard />
+            </div>
           </div>
         </>
       )}

@@ -22,3 +22,14 @@ export function formatUsd(usd: number): string {
 export function formatShare(share: number): string {
   return share < 0.01 ? '<1%' : `${Math.round(share * 100)}%`
 }
+
+/** A day as people read it: Nov 28, or Nov 28, 2025 when it is not this year. In UTC. */
+export function formatDay(at: number, now: number): string {
+  const sameYear = new Date(at).getUTCFullYear() === new Date(now).getUTCFullYear()
+  return new Date(at).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: sameYear ? undefined : 'numeric',
+    timeZone: 'UTC',
+  })
+}

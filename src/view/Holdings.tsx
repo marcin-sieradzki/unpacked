@@ -46,6 +46,7 @@ function Row({
   logo,
   name,
   what,
+  note,
   figure,
   pill,
   children,
@@ -54,6 +55,8 @@ function Row({
   logo: ReactNode
   name: string
   what: string
+  /** A plain line under the Holding, such as a Permanent delegate (ADR 0004). */
+  note?: string
   figure: string
   pill: ReactNode
   children: ReactNode
@@ -79,6 +82,17 @@ function Row({
               </span>
             </span>
             <span className="mt-px block text-sm leading-[1.4] text-muted">{what}</span>
+            {note && (
+              <span className="mt-1 flex items-start gap-1.5 text-[13px] leading-[1.4] text-text-2">
+                <Icon
+                  name="lock"
+                  size={13}
+                  strokeWidth={2.2}
+                  className="mt-0.5 flex-none text-muted"
+                />
+                {note}
+              </span>
+            )}
             <span className="mt-1.5 inline-block md:hidden">{pill}</span>
           </span>
           <span className="hidden flex-none flex-col items-end gap-1 md:flex">
@@ -177,6 +191,7 @@ export function Holdings({ wallet }: { wallet: WalletPicture | null }) {
               logo={<TokenLogo logo={h.logo} fallback={h.symbol.slice(0, 1)} />}
               name={h.name}
               what={h.what}
+              note={h.creatorCanMove ? words.creatorCanMove : undefined}
               figure={valueOf(h)}
               pill={<Pill feel={h.steadiness} />}
             >

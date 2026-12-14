@@ -84,4 +84,53 @@ describe('Demo flows', () => {
     expect(lookup.getState()).toMatchObject({ kind: 'loaded', address: DEMO_WALLET })
     expect(pricesFrom).toBe('2026-12-14')
   })
+
+  it('shows the design’s three Permissions, the PYUSD line and their approval dates', async () => {
+    const { lookup, connection } = createDemoFlows(instant)
+    await connection.start()
+    await vi.waitFor(() => {
+      const state = lookup.getState()
+      expect(state.kind === 'loaded' && state.wallet.permissions && state.wallet.prices).toBe(
+        'ready',
+      )
+    })
+    const state = lookup.getState()
+    if (state.kind !== 'loaded') throw new Error('not loaded')
+    const { wallet } = state
+    expect(wallet.permissions?.map((p) => [p.level, p.who, p.token])).toEqual([
+      ['red', { kind: 'example', site: 'claim-jup-drop.xyz' }, { kind: 'coin', symbol: 'JUP' }],
+      ['amber', { kind: 'unknown' }, { kind: 'coin', symbol: 'USDC' }],
+      [
+        'green',
+        {
+          kind: 'known',
+          name: 'Tensor (NFT marketplace)',
+          marketplace: true,
+          why: 'Expected: this is how listing works. It ends when you cancel the listing.',
+        },
+        { kind: 'collectible', name: 'Mad Lads #4127' },
+      ],
+    ])
+    expect(wallet.holdings.filter((h) => h.creatorCanMove).map((h) => h.symbol)).toEqual(['PYUSD'])
+    // PYUSD is a Guide token, so its Permanent delegate is explained, not counted.
+    expect(wallet.thingsToCheck).toBe(2)
+    expect(wallet.summary).toBe(
+      'This wallet holds about $12,900. Most of it is in SOL, and 3 apps can still move some of your tokens.',
+    )
+
+    const [red, amber] = wallet.permissions!
+    await lookup.findApprovalDate(red!.tokenAccount)
+    await lookup.findApprovalDate(amber!.tokenAccount)
+    const after = lookup.getState()
+    if (after.kind !== 'loaded') throw new Error('not loaded')
+    expect(after.approvals.get(red!.tokenAccount)).toEqual({
+      kind: 'found',
+      at: Date.parse('2026-11-28T16:47:00Z'),
+    })
+    // Given inside another app's instruction.
+    expect(after.approvals.get(amber!.tokenAccount)).toEqual({
+      kind: 'found',
+      at: Date.parse('2026-10-03T18:02:00Z'),
+    })
+  })
 })

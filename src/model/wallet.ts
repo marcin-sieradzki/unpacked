@@ -12,8 +12,12 @@ import {
   type GuideEntry,
   type Steadiness,
 } from './token-guide.ts'
+import { findPermissions, isCollectible, type AccessFacts, type Permission } from './permissions.ts'
 
 export type { AccountKind, TokenInfo, TokenAccount, Steadiness }
+export type { AccountFacts, RpcTransaction, SignatureInfo } from '../adapters/solana-reader.ts'
+export type { AccessFacts, KnownDelegate, Permission, PermissionLevel } from './permissions.ts'
+export { collectiblesToName, delegatesToRead, permanentMintsToRead } from './permissions.ts'
 
 /** Where token info stands: still arriving, all in, or Jupiter could not be reached. */
 export type PriceStatus = 'checking' | 'ready' | 'unavailable'
@@ -41,6 +45,8 @@ export type Holding = {
   /** In the Wallet's total: Guide and Verified tokens only. */
   counted: boolean
   logo: Logo
+  /** The token's creator set a Permanent delegate that can always move it (ADR 0004). */
+  creatorCanMove: boolean
 }
 
 export type WalletPicture = {
@@ -54,6 +60,10 @@ export type WalletPicture = {
   steadyShare: number | null
   prices: PriceStatus
   summary: string
+  /** Most worrying first; null until the Delegates are read. */
+  permissions: Permission[] | null
+  /** Red and amber Permissions plus Permanent delegates outside the Token guide; null until read. */
+  thingsToCheck: number | null
 }
 
 export type WalletInput = {
@@ -61,13 +71,12 @@ export type WalletInput = {
   accounts: TokenAccount[]
   tokens: ReadonlyMap<string, TokenInfo>
   prices: PriceStatus
+  /** What was read about Delegates and mints; left out until it is in. */
+  access?: AccessFacts
 }
 
 const ONE_CENT = 0.01
 const BILLION = 1_000_000_000
-
-/** A token that exists once: no decimals and a supply of one in this Wallet (GLOSSARY: Collectible). */
-const isCollectible = (account: TokenAccount) => account.decimals === 0 && account.amount === 1n
 
 /** The mints to ask Jupiter about: ones with a balance, Collectibles left out (ADR 0002). */
 export function mintsToRead(accounts: TokenAccount[]): string[] {
@@ -118,6 +127,7 @@ function fromGuide(
     share: null,
     counted: true,
     logo: { kind: 'guide', mint: logoMint },
+    creatorCanMove: false,
   }
 }
 
@@ -140,6 +150,7 @@ function fromInfo(mint: string, amount: bigint, decimals: number, info?: TokenIn
       verified && info.icon
         ? { kind: 'icon', url: info.icon }
         : { kind: 'disc', glyph: symbol.slice(0, 1).toUpperCase() },
+    creatorCanMove: false,
   }
 }
 
@@ -203,6 +214,23 @@ export function unpackWallet(input: WalletInput): WalletPicture {
   const steady = priced.filter((h) => h.steadiness === 'steady')
   const steadyShare = total ? steady.reduce((sum, h) => sum + h.usd!, 0) / total : null
 
+  const access = input.access
+  let permissions: Permission[] | null = null
+  let thingsToCheck: number | null = null
+  if (access) {
+    for (const { holding } of all)
+      holding.creatorCanMove = (access.permanent.get(holding.id) ?? null) !== null
+    const symbolOf = (mint: string) =>
+      TOKEN_GUIDE[mint]?.symbol ||
+      input.tokens.get(mint)?.symbol ||
+      input.tokens.get(mint)?.name ||
+      `${mint.slice(0, 4)}…`
+    permissions = findPermissions(input.accounts, access, symbolOf)
+    // Permanent delegates count only outside the Token guide: PYUSD has one and is Steady.
+    const permanent = all.filter((h) => h.holding.creatorCanMove && !TOKEN_GUIDE[h.holding.id])
+    thingsToCheck = permissions.filter((p) => p.level !== 'green').length + permanent.length
+  }
+
   return {
     holdings,
     small,
@@ -210,7 +238,12 @@ export function unpackWallet(input: WalletInput): WalletPicture {
     total,
     steadyShare,
     prices: input.prices,
-    summary: sentence(holdings, small, collectibles, total, input.prices),
+    summary: words.withApps(
+      sentence(holdings, small, collectibles, total, input.prices),
+      new Set(permissions?.map((p) => p.delegate)).size,
+    ),
+    permissions,
+    thingsToCheck,
   }
 }
 

@@ -81,7 +81,13 @@ export function App({
           </div>
         )}
         {shown ? (
-          <WalletView state={shown} onLookUp={lookUp} onRefresh={() => void lookup.refresh()} />
+          <WalletView
+            state={shown}
+            canTakeBack={onScreen(state, wallet) === 'connected'}
+            onLookUp={lookUp}
+            onRefresh={() => void lookup.refresh()}
+            onPermissionVisible={(tokenAccount) => void lookup.findApprovalDate(tokenAccount)}
+          />
         ) : (
           <StartScreen
             invalidInput={state.kind === 'invalid' ? state.input : null}

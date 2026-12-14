@@ -14,6 +14,7 @@ import { createWalletStandardPort } from './adapters/wallet-standard.ts'
 import { createConnection } from './flow/connection.ts'
 import { createLookup } from './flow/lookup.ts'
 import { createMode } from './flow/mode.ts'
+import { KNOWN_DELEGATES } from './model/known-delegates.ts'
 import { Root } from './view/Root.tsx'
 
 const reader = createSolanaReader({ endpoint: '/api/rpc', fetch: (url, init) => fetch(url, init) })
@@ -31,6 +32,7 @@ const lookup = createLookup({
     read: () => location.hash,
     write: (value) => history.replaceState(null, '', `#${value}`),
   },
+  permissions: { reader, known: KNOWN_DELEGATES },
 })
 
 // Wallets are found through Wallet Standard; a returning visit reconnects silently, never with a

@@ -9,6 +9,10 @@ import mint2022 from '../../fixtures/rpc/getAccountInfo.mint-2022.json'
 import mint from '../../fixtures/rpc/getAccountInfo.mint.json'
 import program from '../../fixtures/rpc/getAccountInfo.program.json'
 import tokenAccount from '../../fixtures/rpc/getAccountInfo.token-account.json'
+import assetBatch from '../../fixtures/rpc/getAssetBatch.json'
+import multipleAccounts from '../../fixtures/rpc/getMultipleAccounts.json'
+import signatures from '../../fixtures/rpc/getSignaturesForAddress.json'
+import approveTx from '../../fixtures/rpc/getTransaction.json'
 import { createSolanaReader } from './solana-reader.ts'
 
 const WALLET = '7Fq3dGMdXn4LZfh1WnNwmrSQaNt6Fb3JYm1CQKxNpVrB'
@@ -196,5 +200,100 @@ describe('Solana reader: what an address is (ADR 0015)', () => {
         WALLET,
       ),
     ).rejects.toThrow()
+  })
+})
+
+describe('Solana reader: Delegates, mints and Collectibles for Permissions (ADR 0004)', () => {
+  const DELEGATE = 'Cw3pc33CPqmDZV8rLeZ8voh5s7GPoWTJQw4niymqfeo'
+  const PYUSD = '2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo'
+
+  it('reads each account’s owning program and a mint’s Permanent delegate in one call', async () => {
+    const { fetch, requests } = fakeRpc(multipleAccounts)
+    const reader = createSolanaReader({ endpoint: '/api/rpc', fetch })
+    const facts = await reader.readAccountFacts([DELEGATE, PYUSD])
+    expect(facts).toEqual(
+      new Map([
+        [DELEGATE, { owner: '11111111111111111111111111111111', permanentDelegate: null }],
+        [
+          PYUSD,
+          {
+            owner: 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PE6Ka8sbHw9NA3t',
+            permanentDelegate: '2apBGMsS6ti9RyF5TwQTDswXBWskiJP2LD4cUEDqYJjk',
+          },
+        ],
+      ]),
+    )
+    expect(requests.map((r) => r.body)).toEqual([
+      {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'getMultipleAccounts',
+        params: [[DELEGATE, PYUSD], { encoding: 'jsonParsed', commitment: 'confirmed' }],
+      },
+    ])
+  })
+
+  it('asks at most 20 accounts a call, the proxy’s cap, and maps an address with no account to null', async () => {
+    const asked: string[][] = []
+    const fetch = async (_url: string, init?: RequestInit) => {
+      const keys = (JSON.parse(String(init?.body)) as { params: [string[]] }).params[0]
+      asked.push(keys)
+      return Response.json({ jsonrpc: '2.0', id: 1, result: { value: keys.map(() => null) } })
+    }
+    const reader = createSolanaReader({ endpoint: '/api/rpc', fetch })
+    const keys = Array.from({ length: 23 }, (_, n) => `Key${n}`)
+    const facts = await reader.readAccountFacts(keys)
+    expect(asked.map((k) => k.length)).toEqual([20, 3])
+    expect(facts.get('Key22')).toBeNull()
+    expect(await reader.readAccountFacts([])).toEqual(new Map())
+    expect(asked).toHaveLength(2)
+  })
+
+  it('fails when the answer does not match the addresses asked', async () => {
+    const reader = createSolanaReader({
+      endpoint: '/api/rpc',
+      fetch: fakeRpc(multipleAccounts).fetch,
+    })
+    await expect(reader.readAccountFacts([DELEGATE])).rejects.toThrow()
+  })
+
+  it('names Collectibles through DAS getAssetBatch, by id', async () => {
+    const { fetch, requests } = fakeRpc(assetBatch)
+    const reader = createSolanaReader({ endpoint: '/api/rpc', fetch })
+    const MAD = 'BsK9QFAKu5tFQwKE1ktMVMS1QGmXXGiZUfXQ5dBvSKF1'
+    const GONE = 'EKcWbPaPfATPXx4GSPZrTS7X2k4yqefr3SQTpU3jqGcD'
+    expect(await reader.readCollectibleNames([MAD, GONE])).toEqual(
+      new Map([[MAD, 'Mad Lads #4127']]),
+    )
+    expect(requests[0]?.body).toMatchObject({
+      method: 'getAssetBatch',
+      params: { ids: [MAD, GONE] },
+    })
+  })
+
+  it('reads a Token account’s latest signatures and one transaction in jsonParsed', async () => {
+    const JUP_ACCOUNT = '5BDL678nQEUdSATkusHwmti7i8u7DPszhjHjXB9qeQoK'
+    const sigs = fakeRpc(signatures)
+    const reader = createSolanaReader({ endpoint: '/api/rpc', fetch: sigs.fetch })
+    const list = await reader.readSignatures(JUP_ACCOUNT, 10)
+    expect(list).toEqual([
+      { signature: signatures.result[0]!.signature, blockTime: 1_794_560_820, failed: false },
+    ])
+    expect(sigs.requests[0]?.body).toMatchObject({
+      method: 'getSignaturesForAddress',
+      params: [JUP_ACCOUNT, { limit: 10, commitment: 'confirmed' }],
+    })
+
+    const tx = fakeRpc(approveTx)
+    const txReader = createSolanaReader({ endpoint: '/api/rpc', fetch: tx.fetch })
+    const read = await txReader.readTransaction(list[0]!.signature)
+    expect(read?.transaction.message.instructions[0]?.parsed?.type).toBe('approve')
+    expect(tx.requests[0]?.body).toMatchObject({
+      method: 'getTransaction',
+      params: [
+        list[0]!.signature,
+        { encoding: 'jsonParsed', maxSupportedTransactionVersion: 0, commitment: 'confirmed' },
+      ],
+    })
   })
 })

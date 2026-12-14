@@ -38,6 +38,22 @@ export type AccountKind =
 
 const SYSTEM_PROGRAM = '11111111111111111111111111111111'
 
+/** One instruction of a `jsonParsed` transaction: parsed when the RPC knows its program. */
+export type RpcInstruction = {
+  programId: string
+  parsed?: { type?: string; info?: Record<string, unknown> }
+}
+
+/** A transaction as `getTransaction` answers it with `jsonParsed`; the parts the models read. */
+export type RpcTransaction = {
+  blockTime: number | null
+  meta: { err: unknown; innerInstructions?: { index: number; instructions: RpcInstruction[] }[] }
+  transaction: { signatures: string[]; message: { instructions: RpcInstruction[] } }
+}
+
+/** One entry of `getSignaturesForAddress`, newest first. */
+export type SignatureInfo = { signature: string; blockTime: number | null; failed: boolean }
+
 type ParsedAccount = {
   executable?: unknown
   lamports?: unknown
@@ -59,6 +75,35 @@ function toAccountKind(account: ParsedAccount | null): AccountKind {
   return { kind: 'app-account' }
 }
 
+/** What Permissions need to know of an account: its owning program, and a mint's Permanent delegate. */
+export type AccountFacts = { owner: string; permanentDelegate: string | null }
+
+/** The proxy's caps (ADR 0008). */
+const MULTIPLE_ACCOUNTS_CAP = 20
+const ASSET_BATCH_CAP = 10
+
+const chunks = <T>(items: readonly T[], size: number): T[][] =>
+  Array.from({ length: Math.ceil(items.length / size) }, (_, n) =>
+    items.slice(n * size, n * size + size),
+  )
+
+function toFacts(account: unknown): AccountFacts | null {
+  if (account === null) return null
+  const { owner, data } = account as {
+    owner?: unknown
+    data?: { parsed?: { type?: unknown; info?: { extensions?: unknown } } }
+  }
+  if (typeof owner !== 'string') throw new RpcError('Not an account')
+  const extensions = data?.parsed?.type === 'mint' ? data.parsed.info?.extensions : undefined
+  const permanent = Array.isArray(extensions)
+    ? (extensions as { extension?: unknown; state?: { delegate?: unknown } }[]).find(
+        (e) => e.extension === 'permanentDelegate',
+      )
+    : undefined
+  const delegate = permanent?.state?.delegate
+  return { owner, permanentDelegate: typeof delegate === 'string' ? delegate : null }
+}
+
 export type SolanaReader = {
   /** What the address is, before anything else is read. */
   classify(address: string): Promise<AccountKind>
@@ -66,6 +111,14 @@ export type SolanaReader = {
   readSol(address: string): Promise<bigint>
   /** Every Token account the Wallet owns, under both token programs (ADR 0002). */
   readTokenAccounts(owner: string): Promise<TokenAccount[]>
+  /** Each address's owning program and Permanent delegate, null with no account (`getMultipleAccounts`). */
+  readAccountFacts(addresses: readonly string[]): Promise<Map<string, AccountFacts | null>>
+  /** Collectible names by mint, from DAS `getAssetBatch`; unknown ones left out. */
+  readCollectibleNames(mints: readonly string[]): Promise<Map<string, string>>
+  /** An address's latest signatures, newest first. */
+  readSignatures(address: string, limit: number): Promise<SignatureInfo[]>
+  /** One transaction in `jsonParsed`, or null when the RPC no longer has it. */
+  readTransaction(signature: string): Promise<RpcTransaction | null>
 }
 
 export class RpcError extends Error {}
@@ -128,7 +181,7 @@ function toTokenAccount(entry: ParsedTokenAccount, program: TokenAccount['progra
 export function createSolanaReader(options: SolanaReaderOptions): SolanaReader {
   let nextId = 1
 
-  async function call(method: string, params: unknown[]): Promise<unknown> {
+  async function call(method: string, params: unknown[] | object): Promise<unknown> {
     const response = await options.fetch(options.endpoint, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -172,6 +225,60 @@ export function createSolanaReader(options: SolanaReaderOptions): SolanaReader {
         read(TOKEN_2022_PROGRAM, 'token-2022'),
       ])
       return [...token, ...token2022]
+    },
+    async readAccountFacts(addresses) {
+      const facts = new Map<string, AccountFacts | null>()
+      for (const keys of chunks(addresses, MULTIPLE_ACCOUNTS_CAP)) {
+        const result = (await call('getMultipleAccounts', [
+          keys,
+          { encoding: 'jsonParsed', commitment: 'confirmed' },
+        ])) as { value?: unknown }
+        if (!Array.isArray(result.value) || result.value.length !== keys.length)
+          throw new RpcError('No accounts list')
+        const values = result.value as unknown[]
+        keys.forEach((key, n) => facts.set(key, toFacts(values[n] ?? null)))
+      }
+      return facts
+    },
+    async readCollectibleNames(mints) {
+      const names = new Map<string, string>()
+      for (const ids of chunks(mints, ASSET_BATCH_CAP)) {
+        const result = await call('getAssetBatch', { ids })
+        if (!Array.isArray(result)) throw new RpcError('No assets list')
+        for (const asset of result as {
+          id?: unknown
+          content?: { metadata?: { name?: unknown } }
+        }[]) {
+          const name = asset?.content?.metadata?.name
+          if (typeof asset?.id === 'string' && typeof name === 'string' && name.trim())
+            names.set(asset.id, name.trim())
+        }
+      }
+      return names
+    },
+    async readSignatures(address, limit) {
+      const result = await call('getSignaturesForAddress', [
+        address,
+        { limit, commitment: 'confirmed' },
+      ])
+      if (!Array.isArray(result)) throw new RpcError('No signatures list')
+      return (result as { signature?: unknown; blockTime?: unknown; err?: unknown }[]).map(
+        (entry) => {
+          if (typeof entry.signature !== 'string') throw new RpcError('Not a signature')
+          return {
+            signature: entry.signature,
+            blockTime: typeof entry.blockTime === 'number' ? entry.blockTime : null,
+            failed: entry.err !== null && entry.err !== undefined,
+          }
+        },
+      )
+    },
+    async readTransaction(signature) {
+      const result = await call('getTransaction', [
+        signature,
+        { encoding: 'jsonParsed', maxSupportedTransactionVersion: 0, commitment: 'confirmed' },
+      ])
+      return (result ?? null) as RpcTransaction | null
     },
   }
 }

@@ -2,12 +2,14 @@
 // Demo wallet into a fresh Lookup and Connection. Loaded only when the demo starts, so none of it
 // is in the first load. Nothing here reaches the proxy or Jupiter.
 import { createDemoChain } from './adapters/demo-chain.ts'
+import { DEMO_EXAMPLE_DELEGATES, DEMO_KNOWN_DELEGATES } from './adapters/demo-snapshot.ts'
 import { createDemoTokens, DEMO_PRICES_FROM } from './adapters/demo-tokens.ts'
 import { createDemoWalletPort } from './adapters/demo-wallet.ts'
 import { createSolanaReader } from './adapters/solana-reader.ts'
 import { createConnection } from './flow/connection.ts'
 import { createLookup } from './flow/lookup.ts'
 import type { DemoFlows } from './flow/mode.ts'
+import { KNOWN_DELEGATES } from './model/known-delegates.ts'
 
 const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))
 
@@ -16,11 +18,18 @@ export function createDemoFlows(
   options: { sleep(ms: number): Promise<void> } = { sleep: wait },
 ): DemoFlows {
   const chain = createDemoChain(options)
+  const reader = createSolanaReader({ endpoint: 'demo:rpc', fetch: chain.fetch })
   const lookup = createLookup({
-    reader: createSolanaReader({ endpoint: 'demo:rpc', fetch: chain.fetch }),
+    reader,
     tokens: createDemoTokens(options),
     // The demo's address is nobody's, so it stays out of the URL; `?demo` says demo (ADR 0010).
     hash: { read: () => '', write: () => {} },
+    permissions: {
+      reader,
+      known: [...KNOWN_DELEGATES, ...DEMO_KNOWN_DELEGATES],
+      // Only the demo may say a site was reported as a scam, as an example (ADR 0009).
+      examples: DEMO_EXAMPLE_DELEGATES,
+    },
   })
   const connection = createConnection({ port: createDemoWalletPort(), lookup })
   return { lookup, connection, pricesFrom: DEMO_PRICES_FROM }

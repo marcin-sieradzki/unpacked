@@ -208,6 +208,8 @@ export function aboutUsd(total: number): string {
   return `$${rounded.toLocaleString('en-US', { maximumFractionDigits: 0 })}`
 }
 
+const appCount = (apps: number) => (apps === 1 ? '1 app' : `${apps} apps`)
+
 export const summary = {
   label: 'Summary',
   empty: 'There is nothing in this wallet right now.',
@@ -217,6 +219,13 @@ export const summary = {
   lessThanADollar: 'This wallet holds less than $1.',
   total: (total: number, largest: string, mostly: boolean) =>
     `This wallet holds about ${aboutUsd(total)}. ${mostly ? `Most of it is in ${largest}.` : `${largest} is its largest part.`}`,
+  /** Joins the app count onto a sentence: "…in SOL, and 3 apps can still move some of your tokens." */
+  withApps: (sentence: string, apps: number) =>
+    apps === 0
+      ? sentence
+      : sentence.endsWith('.')
+        ? `${sentence.slice(0, -1)}, and ${appCount(apps)} can still move some of your tokens.`
+        : `${sentence} ${appCount(apps)} can still move some of your tokens.`,
   steadyTile: 'Steady (dollars)',
   checkTile: 'Things to check',
   /** Until Permissions are read. */
@@ -225,7 +234,39 @@ export const summary = {
   noValue: '—',
 }
 
+/** Permissions (ADR 0004): which apps can move the Wallet's tokens, in plain words. */
+export const permissions = {
+  title: 'Apps that can move your tokens',
+  lead: 'When you approve some apps, they keep permission to move a token later. Take it back if you don’t use the app any more.',
+  checking: 'Checking which apps can move your tokens…',
+  none: 'No token permissions found.',
+  noneMore:
+    'Unpacked checks permissions on tokens. Apps can hold other kinds of access it can’t see.',
+  unknownApp: (short: string) => `An app at ${short}`,
+  /** Said before each Permission to screen readers, since the dot's colour says it to the eye. */
+  level: { red: 'Needs a look.', amber: 'Worth a look.', green: 'Expected.' },
+  allOf: (symbol: string, unlimited: boolean) =>
+    `Can move all of your ${symbol}${unlimited ? ', with no limit' : ''}.`,
+  upTo: (amount: string, symbol: string) => `Can move up to ${amount} ${symbol}.`,
+  later: (amount: string | null, symbol: string) =>
+    amount === null
+      ? `Can move any ${symbol} that arrives later, with no limit.`
+      : `Can move up to ${amount} ${symbol} that arrives later.`,
+  listed: (name: string) => `Can move ${name} while it is listed for sale.`,
+  collectible: (name: string | null) => `Can move ${name ?? 'one of your collectibles'}.`,
+  approvedOn: (date: string) => `Approved on ${date}.`,
+  approvedLongAgo: 'Approved some time ago.',
+  approvedLooking: 'Checking when it was approved…',
+  /** Demo only (ADR 0009): production never calls anything a scam (ADR 0004). */
+  reported: 'This site is reported as a scam.',
+  takeBack: 'Take permission back',
+  cancelListing: 'Cancel listing',
+  connectToTakeBack: 'Connect this wallet to take it back',
+}
+
 export const holdings = {
+  /** Under a Holding whose token has a Permanent delegate (ADR 0004). */
+  creatorCanMove: 'The token’s creator can always move it.',
   youHave: 'You have',
   ofWallet: (share: string) => `${share} of this wallet`,
   notCounted: 'not counted in the total',

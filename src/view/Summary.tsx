@@ -1,15 +1,39 @@
 import { Button } from '@ui-sdk/react/button'
 import { shortAddress, summary as words, wallet as walletWords } from '../copy.ts'
 import type { WalletPicture } from '../flow/lookup.ts'
+import { cn } from './cn.ts'
 import { formatShare } from './format.ts'
 import { Icon } from './icons.tsx'
 import { useNow } from './useNow.ts'
 
-function Tile({ label, value, sr }: { label: string; value: string; sr?: string }) {
+function Tile({
+  label,
+  value,
+  sr,
+  tone,
+}: {
+  label: string
+  value: string
+  sr?: string
+  /** Things to check: red with something to check, green with nothing. */
+  tone?: 'neg' | 'pos'
+}) {
   return (
-    <div className="box-border min-w-[136px] flex-1 rounded-[18px] border border-line bg-well px-[18px] pt-[13px] pb-3.5 md:flex-none">
+    <div
+      className={cn(
+        'box-border min-w-[136px] flex-1 rounded-[18px] border border-line bg-well px-[18px] pt-[13px] pb-3.5 md:flex-none',
+        tone === 'neg' && 'border-neg-line',
+        tone === 'pos' && 'border-pos-line',
+      )}
+    >
       <div className="text-[13px] text-muted">{label}</div>
-      <div className="mt-0.5 font-figure text-[28px] font-semibold tracking-[-0.02em] tabular-nums">
+      <div
+        className={cn(
+          'mt-0.5 font-figure text-[28px] font-semibold tracking-[-0.02em] tabular-nums',
+          tone === 'neg' && 'text-neg',
+          tone === 'pos' && 'text-pos',
+        )}
+      >
         <span aria-hidden={sr ? true : undefined}>{value}</span>
         {sr && <span className="sr-only">{sr}</span>}
       </div>
@@ -37,6 +61,7 @@ export function Summary({
   onRefresh: () => void
 }) {
   const steady = wallet?.steadyShare
+  const checks = wallet?.thingsToCheck ?? null
   return (
     <section
       aria-labelledby="sum"
@@ -110,7 +135,11 @@ export function Summary({
           label={words.steadyTile}
           value={steady == null ? words.noValue : formatShare(steady)}
         />
-        <Tile label={words.checkTile} value={words.checkPending} sr={words.checkPendingLabel} />
+        {checks === null ? (
+          <Tile label={words.checkTile} value={words.checkPending} sr={words.checkPendingLabel} />
+        ) : (
+          <Tile label={words.checkTile} value={String(checks)} tone={checks > 0 ? 'neg' : 'pos'} />
+        )}
       </div>
     </section>
   )

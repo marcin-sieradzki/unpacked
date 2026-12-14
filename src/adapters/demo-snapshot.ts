@@ -78,6 +78,21 @@ export const DEMO_EXAMPLE_DELEGATES: Readonly<Record<string, { site: string; rep
   [DEMO_DELEGATES.scam]: { site: 'claim-jup-drop.xyz', reported: true },
 }
 
+/**
+ * The demo's Known delegate, pretend like the rest of the Demo wallet (ADR 0009): the real list
+ * (src/model/known-delegates.ts) holds only sourced entries. Matched by the program that owns the
+ * Delegate, as marketplace listing Delegates are per-user addresses (ADR 0004).
+ */
+export const DEMO_KNOWN_DELEGATES = [
+  {
+    name: 'Tensor (NFT marketplace)',
+    kind: 'marketplace',
+    why: 'Expected: this is how listing works. It ends when you cancel the listing.',
+    match: { program: TENSOR_PROGRAM },
+    source: 'Demo only: a pretend listing on the Demo chain.',
+  },
+] as const
+
 export const DEMO_STAKE_ACCOUNT = '4JMVqSigA1HL1koYa5c8DYmuA2DkN5hu4CSERRLmhFLE'
 const VOTE_ACCOUNT = 'BD6vKKwnzpYeG1MHe8wg94tBFeehRp9hMnChiFKNQF7j'
 const UNKNOWN_APP_PROGRAM = '63YRSTxJbTNCQJ8bUi9KEshYCdyWZo8VLsTKmMz8wqgv'
