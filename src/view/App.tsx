@@ -1,26 +1,78 @@
-import { useSyncExternalStore } from 'react'
+import { Button } from '@ui-sdk/react/button'
+import { useState, useSyncExternalStore } from 'react'
+import { mine, shortAddress } from '../copy.ts'
+import { onScreen, type Connection } from '../flow/connection.ts'
 import type { Lookup } from '../flow/lookup.ts'
-import { Header } from './Header.tsx'
+import { ConnectDialog } from './ConnectDialog.tsx'
+import { Header, type HeaderWallet } from './Header.tsx'
 import { StartScreen } from './StartScreen.tsx'
 import { WalletView } from './WalletView.tsx'
 
-export function App({ lookup }: { lookup: Lookup }) {
+export function App({ lookup, connection }: { lookup: Lookup; connection: Connection }) {
   const state = useSyncExternalStore(lookup.subscribe, lookup.getState)
+  const wallet = useSyncExternalStore(connection.subscribe, connection.getState)
+  const [connecting, setConnecting] = useState(false)
   const lookUp = (input: string) => void lookup.lookUp(input)
-  const onScreen = state.kind === 'start' || state.kind === 'invalid' ? null : state
+  const shown = state.kind === 'start' || state.kind === 'invalid' ? null : state
+  const { status } = wallet
+  const headerWallet: HeaderWallet =
+    status.kind === 'connected' ? { kind: 'connected', address: status.address } : { kind: 'none' }
+  const lookedUpWhileConnected =
+    status.kind === 'connected' && onScreen(state, wallet) === 'looked-up'
+
+  function openDialog(open: boolean) {
+    setConnecting(open)
+    if (!open) connection.dismiss()
+  }
+
+  async function pick(name: string) {
+    await connection.connect(name)
+    if (connection.getState().status.kind === 'connected') setConnecting(false)
+  }
+
   return (
     <>
-      <Header loadedAddress={onScreen?.address ?? null} onLookUp={lookUp} />
+      <Header
+        loadedAddress={shown?.address ?? null}
+        onLookUp={lookUp}
+        wallet={headerWallet}
+        onWalletPress={() =>
+          headerWallet.kind === 'connected' ? void connection.disconnect() : openDialog(true)
+        }
+      />
       <main className="mx-auto box-border w-full max-w-[1280px] px-3 pt-3 pb-5 md:px-6 md:pt-[18px]">
-        {onScreen ? (
-          <WalletView state={onScreen} onLookUp={lookUp} />
+        {lookedUpWhileConnected && shown && (
+          <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[18px] border border-line bg-chip py-2 pr-2 pl-4 text-sm md:mb-4">
+            <span className="min-w-0 flex-[1_1_220px] text-text-2">
+              {mine.lookingAt(shortAddress(shown.address))}
+            </span>
+            <Button
+              onClick={() => void connection.showMine()}
+              className="flex h-11 flex-none items-center gap-2 rounded-full border border-line-2 bg-chip pr-4 pl-2 text-sm font-semibold whitespace-nowrap text-text"
+            >
+              <span aria-hidden="true" className="bg-avatar size-7 rounded-full" />
+              {mine.show}
+            </Button>
+          </div>
+        )}
+        {shown ? (
+          <WalletView state={shown} onLookUp={lookUp} />
         ) : (
           <StartScreen
             invalidInput={state.kind === 'invalid' ? state.input : null}
             onLookUp={lookUp}
+            onConnect={() => openDialog(true)}
           />
         )}
       </main>
+      <ConnectDialog
+        open={connecting}
+        state={wallet}
+        onOpenChange={openDialog}
+        onPick={(name) => void pick(name)}
+        // The Demo wallet arrives with its own ticket; until then the button only closes the dialog.
+        onDemo={() => openDialog(false)}
+      />
     </>
   )
 }

@@ -1,17 +1,26 @@
 import { Button } from '@ui-sdk/react/button'
-import { brand, header, start } from '../copy.ts'
+import { brand, header, shortAddress, start } from '../copy.ts'
 import { AddressField } from './AddressField.tsx'
 import { cn } from './cn.ts'
 import { Icon } from './icons.tsx'
 import { chooseTheme, useTheme } from './theme.ts'
 
+/** Who the header's wallet button speaks for: nobody yet, the Connected wallet, or the demo. */
+export type HeaderWallet =
+  { kind: 'none' } | { kind: 'connected'; address: string } | { kind: 'demo' }
+
 export function Header({
   loadedAddress,
   onLookUp,
+  wallet,
+  onWalletPress,
 }: {
   /** The Wallet on screen, whose field sits in the header on desktop. */
   loadedAddress: string | null
   onLookUp: (input: string) => void
+  wallet: HeaderWallet
+  /** Opens the connect dialog, disconnects, or exits the demo, by the button's state. */
+  onWalletPress: () => void
 }) {
   const theme = useTheme()
   const other = theme === 'dark' ? 'light' : 'dark'
@@ -40,13 +49,7 @@ export function Header({
           {start.demo}
         </Button>
       )}
-      <Button
-        aria-label={header.connectLabel}
-        className="bg-accent-grad h-11 flex-none rounded-full border-0 px-[18px] text-sm font-semibold whitespace-nowrap text-accent-ink shadow-glow"
-      >
-        <span className="hidden md:inline">{header.connect}</span>
-        <span className="md:hidden">{header.connectShort}</span>
-      </Button>
+      <WalletButton wallet={wallet} onPress={onWalletPress} />
       <Button
         aria-label={header.themeTo(other)}
         onClick={() => chooseTheme(other)}
@@ -57,5 +60,44 @@ export function Header({
         <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
       </Button>
     </header>
+  )
+}
+
+function WalletButton({ wallet, onPress }: { wallet: HeaderWallet; onPress: () => void }) {
+  if (wallet.kind === 'none')
+    return (
+      <Button
+        aria-label={header.connectLabel}
+        onClick={onPress}
+        className="bg-accent-grad h-11 flex-none rounded-full border-0 px-[18px] text-sm font-semibold whitespace-nowrap text-accent-ink shadow-glow"
+      >
+        <span className="hidden md:inline">{header.connect}</span>
+        <span className="md:hidden">{header.connectShort}</span>
+      </Button>
+    )
+  const demo = wallet.kind === 'demo'
+  return (
+    <Button
+      aria-label={demo ? header.demoLabel : header.connectedLabel(shortAddress(wallet.address))}
+      onClick={onPress}
+      className={cn(
+        'flex h-11 flex-none items-center gap-2 rounded-full border bg-chip pr-3.5 pl-2 text-sm font-semibold whitespace-nowrap text-text',
+        demo ? 'border-demo-line' : 'border-line',
+      )}
+    >
+      {demo ? (
+        <span
+          aria-hidden="true"
+          className="grid size-7 place-items-center rounded-full bg-demo-badge text-demo-badge-ink"
+        >
+          <Icon name="flask" size={15} strokeWidth={2.4} />
+        </span>
+      ) : (
+        <span aria-hidden="true" className="bg-avatar size-7 rounded-full" />
+      )}
+      <span className={cn(!demo && 'font-number font-medium')}>
+        {demo ? header.demo : shortAddress(wallet.address)}
+      </span>
+    </Button>
   )
 }

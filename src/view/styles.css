@@ -143,6 +143,25 @@
   --ui-font-mono: var(--type-number);
 }
 
+/* The header's wallet button: the Connected wallet's avatar and the Demo wallet's badge (design
+   TH.avatar, TH.demoLine, TH.demoBadge). Kept apart from the main token blocks above. */
+:root,
+:root[data-theme='dark'] {
+  --avatar: conic-gradient(from 210deg, #5cf2ee, #5b7cff, #9b8cff, #5cf2ee);
+  --avatar-ring: rgba(255, 255, 255, 0.25);
+  --demo-line: rgba(255, 200, 97, 0.4);
+  --demo-badge: #ffc861;
+  --demo-badge-ink: #2a1b00;
+}
+
+:root[data-theme='light'] {
+  --avatar: conic-gradient(from 210deg, #19b5e6, #3d4fe0, #7a6bf0, #19b5e6);
+  --avatar-ring: rgba(255, 255, 255, 0.7);
+  --demo-line: #ddb872;
+  --demo-badge: #8a5200;
+  --demo-badge-ink: #ffffff;
+}
+
 @theme inline {
   --color-bg: var(--bg);
   --color-head: var(--head-bg);
@@ -167,6 +186,9 @@
   --color-neg-line: var(--neg-line);
   --color-off: var(--off);
   --color-off-ink: var(--off-ink);
+  --color-demo-line: var(--demo-line);
+  --color-demo-badge: var(--demo-badge);
+  --color-demo-badge-ink: var(--demo-badge-ink);
   --font-text: var(--type-text);
   --font-figure: var(--type-figure);
   --font-number: var(--type-number);
@@ -215,6 +237,11 @@ body {
 
 .bg-accent-grad {
   background: var(--accent-grad);
+}
+
+.bg-avatar {
+  background: var(--avatar);
+  box-shadow: inset 0 0 0 2px var(--avatar-ring);
 }
 
 @media (prefers-reduced-motion: reduce) {

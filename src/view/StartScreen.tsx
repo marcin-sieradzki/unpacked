@@ -20,10 +20,13 @@ const SHOW_ICONS: IconName[] = ['coins', 'shield', 'clock']
 export function StartScreen({
   invalidInput,
   onLookUp,
+  onConnect,
 }: {
   /** What the person typed, when it wasn't a Solana address. */
   invalidInput: string | null
   onLookUp: (input: string) => void
+  /** Opens the connect dialog. */
+  onConnect: () => void
 }) {
   return (
     <div className="flex flex-col gap-3 md:gap-4">
@@ -72,7 +75,10 @@ export function StartScreen({
             onLookUp={onLookUp}
           />
           <div className="mt-3 flex max-w-[560px] flex-wrap gap-2.5">
-            <Button className="bg-accent-grad h-[52px] border-0 flex-[1_1_100%] rounded-2xl px-6 text-base font-semibold whitespace-nowrap text-accent-ink shadow-glow md:flex-none">
+            <Button
+              onClick={onConnect}
+              className="bg-accent-grad h-[52px] border-0 flex-[1_1_100%] rounded-2xl px-6 text-base font-semibold whitespace-nowrap text-accent-ink shadow-glow md:flex-none"
+            >
               {start.connect}
             </Button>
             <Button className="flex h-[52px] flex-[1_1_100%] items-center justify-center gap-[9px] rounded-2xl border border-line-2 bg-chip pr-[22px] pl-[18px] text-base font-semibold whitespace-nowrap text-text md:flex-none">

@@ -7,7 +7,10 @@ import '@fontsource/jetbrains-mono/latin-500.css'
 import './view/styles.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { getWallets } from '@wallet-standard/app'
 import { createSolanaReader } from './adapters/solana-reader.ts'
+import { createWalletStandardPort } from './adapters/wallet-standard.ts'
+import { createConnection } from './flow/connection.ts'
 import { createLookup } from './flow/lookup.ts'
 import { App } from './view/App.tsx'
 
@@ -22,8 +25,24 @@ const lookup = createLookup({
 })
 void lookup.start()
 
+// Wallets are found through Wallet Standard; a returning visit reconnects silently, never with a
+// prompt (ADR 0011).
+const connection = createConnection({
+  port: createWalletStandardPort({
+    registry: getWallets(),
+    // Read lazily: a browser that blocks storage throws on touching localStorage at all.
+    storage: {
+      getItem: (key) => localStorage.getItem(key),
+      setItem: (key, value) => localStorage.setItem(key, value),
+      removeItem: (key) => localStorage.removeItem(key),
+    },
+  }),
+  lookup,
+})
+void connection.start()
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App lookup={lookup} />
+    <App lookup={lookup} connection={connection} />
   </StrictMode>,
 )
