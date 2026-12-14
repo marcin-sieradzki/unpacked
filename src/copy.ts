@@ -62,6 +62,9 @@ export const field = {
   placeholder: 'Paste an address or .sol name',
   lookUp: 'Look it up',
   invalid: "That doesn't look like a Solana address",
+  /** A .sol name held as a Collectible has no Wallet behind it to explain (ADR 0014). */
+  collectible: 'This name is held as a collectible; paste the address instead',
+  unknownName: 'No wallet has that .sol name yet',
 }
 
 export const start = {

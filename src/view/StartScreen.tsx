@@ -1,5 +1,5 @@
 import { Button } from '@ui-sdk/react/button'
-import { shows, start } from '../copy.ts'
+import { field, shows, start } from '../copy.ts'
 import { AddressField } from './AddressField.tsx'
 import { Icon, type IconName } from './icons.tsx'
 import { WordsCard } from './WordsCard.tsx'
@@ -19,12 +19,15 @@ const SHOW_ICONS: IconName[] = ['coins', 'shield', 'clock']
 
 export function StartScreen({
   invalidInput,
+  invalidBecause,
   onLookUp,
   onConnect,
   onDemo,
 }: {
   /** What the person typed, when it wasn't a Solana address. */
   invalidInput: string | null
+  /** Why a .sol name led nowhere: held as a Collectible, or nobody registered it. */
+  invalidBecause?: 'collectible' | 'unknown'
   onLookUp: (input: string) => void
   /** Opens the connect dialog. */
   onConnect: () => void
@@ -75,6 +78,13 @@ export function StartScreen({
             variant="hero"
             initial={invalidInput ?? ''}
             invalid={invalidInput !== null}
+            error={
+              invalidBecause === 'collectible'
+                ? field.collectible
+                : invalidBecause === 'unknown'
+                  ? field.unknownName
+                  : undefined
+            }
             onLookUp={onLookUp}
           />
           <div className="mt-3 flex max-w-[560px] flex-wrap gap-2.5">

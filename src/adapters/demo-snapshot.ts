@@ -11,6 +11,7 @@
 // listed on Tensor (a Known delegate, green); one Stake account of about 23 SOL, earning; and the
 // 10 latest transactions. `createDemoSnapshot` returns a fresh copy each time: the Demo chain
 // changes it in memory (Revokes) and never anywhere else.
+import { decodeBase58 } from './base58.ts'
 
 export const DEMO_WALLET = '7Fq3dGMdXn4LZfh1WnNwmrSQaNt6Fb3JYm1CQKxNpVrB'
 
@@ -305,6 +306,36 @@ const plain = (lamports: number, owner = SYSTEM_PROGRAM, space = 0): RpcAccount 
   space,
 })
 
+/**
+ * .sol names (ADR 0014): maria.sol is the Demo wallet's, and gallery.sol is held as a Collectible,
+ * so its name account is owned by its NFT record. The addresses are the name accounts the .sol
+ * resolver derives for them.
+ */
+export const DEMO_NAMES = {
+  maria: { account: 'FQm1cCuZiNrtKpJZ5KpgCcK5kgLF6wgDCMuzH5XAEoTM', owner: DEMO_WALLET },
+  gallery: {
+    account: 'GhtYXZJbMeY4Jz7JkhVXwBPfg1xpaNMLqfyzuxkDQ6sX',
+    owner: '8TYBJSB2pK1LPNU5xck7HnZzHqpzCkLhKkz9bmvqrzAW',
+  },
+}
+const SOL_PARENT = '58PwtjSDuFHuUkYjH9BYnnQKHfwo9reZhC2zMJv9JPkx'
+const NAME_PROGRAM = 'namesLPneVptA9Z5rqUDD9tMTWEJwofgaYwp8cawRkX'
+
+/** A name account: the .sol parent, the owner and an empty class, then 32 bytes of nothing. */
+function nameAccount(owner: string): RpcAccount {
+  const data = new Uint8Array(128)
+  data.set(decodeBase58(SOL_PARENT)!, 0)
+  data.set(decodeBase58(owner)!, 32)
+  return {
+    data: [btoa(String.fromCharCode(...data)), 'base64'],
+    executable: false,
+    lamports: 1_781_760,
+    owner: NAME_PROGRAM,
+    rentEpoch: U64_MAX,
+    space: 128,
+  }
+}
+
 const program = (): RpcAccount => ({
   data: ['', 'base64'],
   executable: true,
@@ -434,6 +465,8 @@ function accounts(): Map<string, RpcAccount> {
     [UNKNOWN_APP_PROGRAM, program()],
     [TENSOR_PROGRAM, program()],
     [JUPITER_PROGRAM, program()],
+    [DEMO_NAMES.maria.account, nameAccount(DEMO_NAMES.maria.owner)],
+    [DEMO_NAMES.gallery.account, nameAccount(DEMO_NAMES.gallery.owner)],
   ])
 }
 

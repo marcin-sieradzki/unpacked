@@ -161,6 +161,8 @@ const BATCH = 5
 export type SolanaReader = {
   /** What the address is, before anything else is read. */
   classify(address: string): Promise<AccountKind>
+  /** An account's raw bytes, or null when there is none (`getAccountInfo`, base64). */
+  readAccountData(address: string): Promise<Uint8Array | null>
   /** The Wallet's SOL in lamports. */
   readSol(address: string): Promise<bigint>
   /** Every Token account the Wallet owns, under both token programs (ADR 0002). */
@@ -425,6 +427,17 @@ export function createSolanaReader(options: SolanaReaderOptions): SolanaReader {
       if (result.value === undefined || typeof result.value !== 'object')
         throw new RpcError('No account answer')
       return toAccountKind(result.value as ParsedAccount | null)
+    },
+    async readAccountData(address) {
+      const result = (await call('getAccountInfo', [
+        address,
+        { encoding: 'base64', commitment: 'confirmed' },
+      ])) as { value?: { data?: unknown } | null }
+      if (result.value === null) return null
+      const data = result.value?.data
+      if (!Array.isArray(data) || typeof data[0] !== 'string' || data[1] !== 'base64')
+        throw new RpcError('No account answer')
+      return Uint8Array.from(atob(data[0]), (char) => char.charCodeAt(0))
     },
     async readSol(address) {
       const result = (await call('getBalance', [address, { commitment: 'confirmed' }])) as {

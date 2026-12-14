@@ -30,6 +30,13 @@ const tokens = createJupiterTokens({
 const lookup = createLookup({
   reader,
   tokens,
+  // The .sol resolver loads only when a name is typed (ADR 0013, 0014).
+  names: {
+    resolve: (name) =>
+      import('./adapters/sol-names.ts').then(({ createSolNames }) =>
+        createSolNames({ reader }).resolve(name),
+      ),
+  },
   // The address stays in the hash, never the query (ADR 0010).
   hash: {
     read: () => location.hash,

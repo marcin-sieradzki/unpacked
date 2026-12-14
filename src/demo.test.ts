@@ -187,6 +187,22 @@ describe('Demo Activity', () => {
       ],
     ])
   })
+
+  it('resolves maria.sol to the Demo wallet, and says gallery.sol is held as a collectible', async () => {
+    const { lookup } = createDemoFlows(instant)
+    await lookup.lookUp('maria.sol')
+    expect(lookup.getState()).toMatchObject({
+      kind: 'loaded',
+      address: DEMO_WALLET,
+      name: 'maria.sol',
+    })
+    await lookup.lookUp('gallery.sol')
+    expect(lookup.getState()).toEqual({
+      kind: 'invalid',
+      input: 'gallery.sol',
+      because: 'collectible',
+    })
+  })
 })
 
 describe('Demo Revoke', () => {
