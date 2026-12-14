@@ -126,9 +126,19 @@ export const words = {
 
 export const wallet = {
   loading: 'Reading this wallet…',
-  failed: 'The Solana connection is busy right now. Try again in a moment.',
-  retry: 'Try again',
-  checked: 'checked just now',
+  /** How long ago the Snapshot was read, in seconds, as "checked 3 minutes ago". */
+  checked: (seconds: number) => {
+    if (seconds < 60) return 'checked just now'
+    const [count, unit] =
+      seconds < 3_600
+        ? [Math.floor(seconds / 60), 'minute']
+        : seconds < 86_400
+          ? [Math.floor(seconds / 3_600), 'hour']
+          : [Math.floor(seconds / 86_400), 'day']
+    return `checked ${count} ${unit}${count === 1 ? '' : 's'} ago`
+  },
+  refresh: 'Refresh',
+  refreshing: 'Refreshing…',
   ownTitle: 'What you own',
   ownLead: 'Tap a coin to see what it is and what you can do with it.',
 }
@@ -211,4 +221,37 @@ export const holdings = {
     'Strangers often send tokens like these as bait. Never open a link in their names, and never try to sell them on a site you don’t know. They are not counted in the total.',
   collectibles: (count: number) =>
     `Plus ${count === 1 ? '1 collectible' : `${count} collectibles`}: one-of-a-kind tokens, often art. Unpacked counts them but doesn’t list them.`,
+}
+
+/**
+ * Odd input, errors and an empty Wallet (ADR 0015): each says what the address is in plain words
+ * and what to do next.
+ */
+export const notice = {
+  mint: {
+    title: 'This is a coin, not a wallet',
+    text: 'This address is where Solana keeps the rules of one coin: how many exist and who can make more. It holds nothing itself. Paste the address of a wallet that holds the coin instead.',
+  },
+  program: {
+    title: 'This is an app, not a wallet',
+    text: 'This address is code that runs on Solana, the inside of an app. It doesn’t own coins the way a wallet does. Paste a wallet’s address instead.',
+  },
+  'token-account': {
+    title: 'This is one coin inside a wallet',
+    text: 'A wallet keeps each coin in a small box of its own, and this address is one of those boxes. Look up the wallet that owns it to see everything it holds.',
+  },
+  ownedBy: 'Owned by',
+  lookUpOwner: 'Look up the wallet that owns it',
+  'app-account': {
+    title: 'This belongs to an app, not a person',
+    text: 'This address is a record an app keeps on Solana, such as staked SOL or a trade in progress. There is no wallet here to explain. Paste a wallet’s address instead.',
+  },
+  empty: {
+    title: 'There is nothing in this wallet right now',
+    text: 'This address has no SOL and no coins. If someone just sent something, Refresh in a moment.',
+  },
+  busy: {
+    title: 'The Solana connection is busy',
+    text: 'Unpacked couldn’t read this wallet just now. Nothing is wrong with the wallet. Refresh in a moment.',
+  },
 }

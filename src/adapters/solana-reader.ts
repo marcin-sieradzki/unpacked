@@ -24,7 +24,44 @@ export type TokenAccount = {
   delegatedAmount: bigint
 }
 
+/**
+ * What an address is, from one `getAccountInfo` (ADR 0015). Only a Wallet is explained; anything
+ * else gets its own message before a Snapshot. An address with no account yet is a Wallet with
+ * no SOL.
+ */
+export type AccountKind =
+  | { kind: 'wallet'; lamports: bigint }
+  | { kind: 'mint' }
+  | { kind: 'program' }
+  | { kind: 'token-account'; owner: string }
+  | { kind: 'app-account' }
+
+const SYSTEM_PROGRAM = '11111111111111111111111111111111'
+
+type ParsedAccount = {
+  executable?: unknown
+  lamports?: unknown
+  owner?: unknown
+  data?: { parsed?: { type?: unknown; info?: { owner?: unknown } } }
+}
+
+function toAccountKind(account: ParsedAccount | null): AccountKind {
+  if (account === null) return { kind: 'wallet', lamports: 0n }
+  if (account.executable === true) return { kind: 'program' }
+  if (account.owner === SYSTEM_PROGRAM)
+    return { kind: 'wallet', lamports: toBigint(account.lamports) }
+  if (account.owner === TOKEN_PROGRAM || account.owner === TOKEN_2022_PROGRAM) {
+    const parsed = account.data?.parsed
+    if (parsed?.type === 'mint') return { kind: 'mint' }
+    if (parsed?.type === 'account' && typeof parsed.info?.owner === 'string')
+      return { kind: 'token-account', owner: parsed.info.owner }
+  }
+  return { kind: 'app-account' }
+}
+
 export type SolanaReader = {
+  /** What the address is, before anything else is read. */
+  classify(address: string): Promise<AccountKind>
   /** The Wallet's SOL in lamports. */
   readSol(address: string): Promise<bigint>
   /** Every Token account the Wallet owns, under both token programs (ADR 0002). */
@@ -105,6 +142,15 @@ export function createSolanaReader(options: SolanaReaderOptions): SolanaReader {
   }
 
   return {
+    async classify(address) {
+      const result = (await call('getAccountInfo', [
+        address,
+        { encoding: 'jsonParsed', commitment: 'confirmed' },
+      ])) as { value?: unknown }
+      if (result.value === undefined || typeof result.value !== 'object')
+        throw new RpcError('No account answer')
+      return toAccountKind(result.value as ParsedAccount | null)
+    },
     async readSol(address) {
       const result = (await call('getBalance', [address, { commitment: 'confirmed' }])) as {
         value?: unknown

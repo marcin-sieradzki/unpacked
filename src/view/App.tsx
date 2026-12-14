@@ -56,7 +56,7 @@ export function App({ lookup, connection }: { lookup: Lookup; connection: Connec
           </div>
         )}
         {shown ? (
-          <WalletView state={shown} onLookUp={lookUp} />
+          <WalletView state={shown} onLookUp={lookUp} onRefresh={() => void lookup.refresh()} />
         ) : (
           <StartScreen
             invalidInput={state.kind === 'invalid' ? state.input : null}
