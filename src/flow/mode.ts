@@ -2,11 +2,17 @@
 // and Connection, wired by the entry point; the View shows whichever is current. The demo is
 // entered from "Try with a demo wallet" or `?demo` and left through Exit demo.
 import type { Activity } from './activity.ts'
+import type { BasePanel } from './base.ts'
 import type { Connection } from './connection.ts'
 import type { Lookup } from './lookup.ts'
 import { createStore, type Store } from './store.ts'
 
-export type Flows = { lookup: Lookup; connection: Connection; activity: Activity }
+export type Flows = {
+  lookup: Lookup
+  connection: Connection
+  activity: Activity
+  base: BasePanel
+}
 export type DemoFlows = Flows & {
   /** The date of the Jupiter Capture the demo's prices come from, as an ISO date. */
   pricesFrom: string

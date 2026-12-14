@@ -1,12 +1,14 @@
 // The entry point's demo half (ADRs 0006, 0009): wires the Demo chain, the Jupiter Capture and the
 // Demo wallet into a fresh Lookup and Connection. Loaded only when the demo starts, so none of it
 // is in the first load. Nothing here reaches the proxy or Jupiter.
+import { createDemoBaseReader } from './adapters/demo-base.ts'
 import { createDemoChain } from './adapters/demo-chain.ts'
 import { DEMO_EXAMPLE_DELEGATES, DEMO_KNOWN_DELEGATES } from './adapters/demo-snapshot.ts'
 import { createDemoTokens, DEMO_PRICES_FROM } from './adapters/demo-tokens.ts'
 import { createDemoWalletPort } from './adapters/demo-wallet.ts'
 import { createSolanaReader } from './adapters/solana-reader.ts'
 import { createActivity } from './flow/activity.ts'
+import { createBasePanel } from './flow/base.ts'
 import { createConnection } from './flow/connection.ts'
 import { createLookup } from './flow/lookup.ts'
 import type { DemoFlows } from './flow/mode.ts'
@@ -34,5 +36,11 @@ export function createDemoFlows(
   })
   const connection = createConnection({ port: createDemoWalletPort(), lookup })
   const activity = createActivity({ reader, lookup })
-  return { lookup, connection, activity, pricesFrom: DEMO_PRICES_FROM }
+  // The Demo wallet counts as Phantom, so the demo shows the Base panel too (ADR 0013).
+  const base = createBasePanel({
+    reader: createDemoBaseReader(options),
+    connection,
+    connectedIsPhantom: () => true,
+  })
+  return { lookup, connection, activity, base, pricesFrom: DEMO_PRICES_FROM }
 }

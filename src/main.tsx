@@ -7,11 +7,13 @@ import '@fontsource/jetbrains-mono/latin-500.css'
 import './view/styles.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { createBaseReader, type Eip1193Provider } from './adapters/base-reader.ts'
 import { createJupiterTokens } from './adapters/jupiter-tokens.ts'
 import { getWallets } from '@wallet-standard/app'
 import { createSolanaReader } from './adapters/solana-reader.ts'
 import { createWalletStandardPort } from './adapters/wallet-standard.ts'
 import { createActivity } from './flow/activity.ts'
+import { createBasePanel } from './flow/base.ts'
 import { createConnection } from './flow/connection.ts'
 import { createLookup } from './flow/lookup.ts'
 import { createMode } from './flow/mode.ts'
@@ -41,23 +43,33 @@ const activity = createActivity({ reader, lookup })
 
 // Wallets are found through Wallet Standard; a returning visit reconnects silently, never with a
 // prompt (ADR 0011).
-const connection = createConnection({
-  port: createWalletStandardPort({
-    registry: getWallets(),
-    // Read lazily: a browser that blocks storage throws on touching localStorage at all.
-    storage: {
-      getItem: (key) => localStorage.getItem(key),
-      setItem: (key, value) => localStorage.setItem(key, value),
-      removeItem: (key) => localStorage.removeItem(key),
-    },
+const wallets = createWalletStandardPort({
+  registry: getWallets(),
+  // Read lazily: a browser that blocks storage throws on touching localStorage at all.
+  storage: {
+    getItem: (key) => localStorage.getItem(key),
+    setItem: (key, value) => localStorage.setItem(key, value),
+    removeItem: (key) => localStorage.removeItem(key),
+  },
+})
+const connection = createConnection({ port: wallets, lookup })
+
+// The Base panel: read-only ETH and USDC on Base, only while the Connected wallet is Phantom.
+// ethers loads with the first balance read, never in the first load (ADR 0013).
+const base = createBasePanel({
+  reader: createBaseReader({
+    page: window,
+    fallback: () => (window as { phantom?: { ethereum?: Eip1193Provider } }).phantom?.ethereum,
+    fetch: (url, init) => fetch(url, init),
   }),
-  lookup,
+  connection,
+  connectedIsPhantom: () => wallets.connectedName() === 'Phantom',
 })
 
 // The real Wallet starts only when it is on screen; the demo's code loads only when it starts, and
 // never calls the proxy or Jupiter (ADR 0009).
 const mode = createMode({
-  real: { lookup, connection, activity },
+  real: { lookup, connection, activity, base },
   loadDemo: () => import('./demo.ts').then(({ createDemoFlows }) => createDemoFlows()),
   query: {
     read: () => new URLSearchParams(location.search).has('demo'),
