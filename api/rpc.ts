@@ -69,7 +69,8 @@ const RULES: Record<string, Rule> = {
     const filters = p[1].filters as unknown[]
     const size = filters.some((f) => isObject(f) && f.dataSize === 200)
     const owner = filters.some(
-      (f) => isObject(f) && isObject(f.memcmp) && f.memcmp.offset === 44 && isString(f.memcmp.bytes),
+      (f) =>
+        isObject(f) && isObject(f.memcmp) && f.memcmp.offset === 44 && isString(f.memcmp.bytes),
     )
     return size && owner ? p : null
   },
@@ -77,12 +78,18 @@ const RULES: Record<string, Rule> = {
   getSignaturesForAddress: (params) => {
     const p = addressFirst(params) as unknown[] | null
     const limit = isObject(p?.[1]) ? p[1].limit : undefined
-    return typeof limit === 'number' && Number.isInteger(limit) && limit > 0 && limit <= 25 ? p : null
+    return typeof limit === 'number' && Number.isInteger(limit) && limit > 0 && limit <= 25
+      ? p
+      : null
   },
   getTransaction: (params) => {
     const p = list(params)
     if (!p || !isString(p[0]) || !optionalConfig(p[1])) return null
-    const config = { ...(p[1] as object), encoding: 'jsonParsed', maxSupportedTransactionVersion: 0 }
+    const config = {
+      ...(p[1] as object),
+      encoding: 'jsonParsed',
+      maxSupportedTransactionVersion: 0,
+    }
     return [p[0], config]
   },
   getLatestBlockhash: anything,

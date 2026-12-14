@@ -5,11 +5,17 @@ import tseslint from 'typescript-eslint'
 
 const layer = (name, message) => ({ regex: `(^|/)${name}(/|$)`, message })
 
-const NO_ADAPTERS = layer('adapters', 'Only the Wallet model and src/main.tsx import adapters (ADR 0006).')
+const NO_ADAPTERS = layer(
+  'adapters',
+  'Only the Wallet model and src/main.tsx import adapters (ADR 0006).',
+)
 const NO_MODEL = layer('model', 'Only the Flow imports the Wallet model (ADR 0006).')
 const NO_FLOW = layer('flow', 'Only the View imports the Flow (ADR 0006).')
 const NO_VIEW = layer('view', 'Nothing imports the View but src/main.tsx (ADR 0006).')
-const NO_API = layer('api', 'The proxy runs on the server; the app reaches it over fetch (ADR 0008).')
+const NO_API = layer(
+  'api',
+  'The proxy runs on the server; the app reaches it over fetch (ADR 0008).',
+)
 
 const restrict = (...patterns) => ({
   'no-restricted-imports': ['error', { patterns }],

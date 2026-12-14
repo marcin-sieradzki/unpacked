@@ -1,0 +1,224 @@
+@layer ui-sdk;
+
+@import 'tailwindcss';
+@import '@ui-sdk/core/web.css' layer(components);
+
+/* The approved "crypto look" tokens (home-repo designs/unpacked, TH.dark and TH.light), switched
+   by `data-theme` on <html> (ADR 0012). scripts/contrast.mjs reads the solid ones from here. */
+:root,
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #06070b;
+  --glow-a: rgba(56, 225, 255, 0.15);
+  --glow-b: rgba(79, 125, 255, 0.18);
+  --glow-c: rgba(56, 225, 255, 0.07);
+  --head-bg: rgba(6, 7, 11, 0.55);
+  --card-top: rgba(255, 255, 255, 0.065);
+  --card-bottom: rgba(255, 255, 255, 0.028);
+  --card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 18px 44px rgba(0, 0, 0, 0.32);
+  --hero-top: #141824;
+  --hero-bottom: #0c0f17;
+  --hero-edge: linear-gradient(
+    155deg,
+    rgba(92, 242, 238, 0.75),
+    rgba(255, 255, 255, 0.09) 34%,
+    rgba(255, 255, 255, 0.07) 64%,
+    rgba(91, 124, 255, 0.6)
+  );
+  --hero-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), 0 0 70px rgba(56, 200, 255, 0.1);
+  --well: rgba(0, 0, 0, 0.34);
+  --chip: rgba(255, 255, 255, 0.07);
+  --line: rgba(255, 255, 255, 0.1);
+  --line-2: rgba(255, 255, 255, 0.18);
+  --field-line: rgba(255, 255, 255, 0.4);
+  --scroll: rgba(255, 255, 255, 0.22);
+  --text: #f3f6fc;
+  --text-2: #d5dbe8;
+  --muted: #9ca7bb;
+  --accent: #45e6ff;
+  --accent-text: #7debff;
+  --accent-ink: #03131c;
+  --accent-from: #5cf2ee;
+  --accent-mid: #41b4ff;
+  --accent-to: #5b7cff;
+  --accent-soft: rgba(69, 230, 255, 0.13);
+  --accent-glow: 0 12px 32px rgba(65, 180, 255, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  --mark-glow: 0 4px 16px rgba(65, 180, 255, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  --disc-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -3px 6px rgba(0, 0, 0, 0.2),
+    0 2px 8px rgba(0, 0, 0, 0.4);
+  --pos: #3ee6a0;
+  --pos-bg: rgba(62, 230, 160, 0.13);
+  --warn: #ffc861;
+  --warn-bg: rgba(255, 200, 97, 0.14);
+  --neg: #ff8a7a;
+  --neg-bg: rgba(255, 138, 122, 0.11);
+  --neg-line: rgba(255, 138, 122, 0.38);
+  --off: rgba(255, 255, 255, 0.09);
+  --off-ink: #9ca7bb;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #edf0f7;
+  --glow-a: rgba(10, 150, 235, 0.2);
+  --glow-b: rgba(80, 90, 235, 0.17);
+  --glow-c: rgba(10, 180, 220, 0.1);
+  --head-bg: rgba(255, 255, 255, 0.55);
+  --card-top: rgba(255, 255, 255, 0.88);
+  --card-bottom: rgba(255, 255, 255, 0.88);
+  --card-shadow: inset 0 1px 0 #ffffff, 0 14px 36px rgba(28, 44, 90, 0.08);
+  --hero-top: #ffffff;
+  --hero-bottom: #fbfcfe;
+  --hero-edge: linear-gradient(
+    155deg,
+    rgba(10, 114, 210, 0.7),
+    rgba(10, 114, 210, 0.12) 34%,
+    rgba(61, 79, 224, 0.12) 64%,
+    rgba(61, 79, 224, 0.6)
+  );
+  --hero-shadow: 0 30px 70px rgba(30, 60, 140, 0.16), 0 2px 6px rgba(30, 60, 140, 0.06);
+  --well: #f1f4f9;
+  --chip: #e9edf5;
+  --line: #dce1ec;
+  --line-2: #c3cbdb;
+  --field-line: #7d889e;
+  --scroll: #b4bdce;
+  --text: #0b1220;
+  --text-2: #2b3447;
+  --muted: #4f5a70;
+  --accent: #0a6bd6;
+  --accent-text: #0a56b4;
+  --accent-ink: #ffffff;
+  --accent-from: #0a72d2;
+  --accent-mid: #2760dc;
+  --accent-to: #3d4fe0;
+  --accent-soft: #e1ecfc;
+  --accent-glow: 0 12px 28px rgba(30, 90, 220, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  --mark-glow: 0 4px 14px rgba(30, 90, 220, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  --disc-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -3px 6px rgba(0, 0, 0, 0.14),
+    0 2px 6px rgba(28, 44, 90, 0.22);
+  --pos: #08774a;
+  --pos-bg: #e0f4ea;
+  --warn: #8a5200;
+  --warn-bg: #fbefd9;
+  --neg: #be2d2d;
+  --neg-bg: #fce9e7;
+  --neg-line: #ebb3ae;
+  --off: #e1e5ee;
+  --off-ink: #4f5a70;
+}
+
+:root {
+  --accent-grad: linear-gradient(
+    135deg,
+    var(--accent-from) 0%,
+    var(--accent-mid) 55%,
+    var(--accent-to) 100%
+  );
+  --card: linear-gradient(180deg, var(--card-top), var(--card-bottom));
+  --hero:
+    linear-gradient(180deg, var(--hero-top), var(--hero-bottom)) padding-box,
+    var(--hero-edge) border-box;
+  --type-text: 'Schibsted Grotesk', ui-sans-serif, system-ui, sans-serif;
+  --type-figure: 'Familjen Grotesk', 'Schibsted Grotesk', ui-sans-serif, sans-serif;
+  --type-number: 'JetBrains Mono', ui-monospace, monospace;
+
+  --ui-background: var(--bg);
+  --ui-foreground: var(--text);
+  --ui-muted: var(--chip);
+  --ui-muted-foreground: var(--muted);
+  --ui-border: var(--line);
+  --ui-input: var(--field-line);
+  --ui-primary: var(--accent);
+  --ui-primary-foreground: var(--accent-ink);
+  --ui-destructive: var(--neg);
+  --ui-ring: var(--accent);
+  --ui-ring-border: var(--accent);
+  --ui-overlay: rgb(0 0 0 / 0.5);
+  --ui-shadow: none;
+  --ui-radius: 14px;
+  --ui-font-sans: var(--type-text);
+  --ui-font-mono: var(--type-number);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-head: var(--head-bg);
+  --color-well: var(--well);
+  --color-chip: var(--chip);
+  --color-line: var(--line);
+  --color-line-2: var(--line-2);
+  --color-field: var(--field-line);
+  --color-text: var(--text);
+  --color-text-2: var(--text-2);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-text: var(--accent-text);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-pos: var(--pos);
+  --color-pos-bg: var(--pos-bg);
+  --color-warn: var(--warn);
+  --color-warn-bg: var(--warn-bg);
+  --color-neg: var(--neg);
+  --color-neg-bg: var(--neg-bg);
+  --color-neg-line: var(--neg-line);
+  --color-off: var(--off);
+  --color-off-ink: var(--off-ink);
+  --font-text: var(--type-text);
+  --font-figure: var(--type-figure);
+  --font-number: var(--type-number);
+  --shadow-card: var(--card-shadow);
+  --shadow-hero: var(--hero-shadow);
+  --shadow-glow: var(--accent-glow);
+  --shadow-mark: var(--mark-glow);
+  --shadow-disc: var(--disc-shadow);
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+  margin: 0;
+}
+
+body {
+  color: var(--text);
+  font-family: var(--type-text);
+  font-size: 15px;
+  background:
+    radial-gradient(620px 420px at 320px 200px, var(--glow-a), transparent 72%),
+    radial-gradient(820px 520px at 100% -6%, var(--glow-b), transparent 70%),
+    radial-gradient(700px 360px at 58% 108%, var(--glow-c), transparent 70%), var(--bg);
+  background-attachment: fixed;
+  scrollbar-color: var(--scroll) transparent;
+}
+
+@media (max-width: 767px) {
+  body {
+    background:
+      radial-gradient(380px 360px at 50% 240px, var(--glow-a), transparent 72%),
+      radial-gradient(360px 280px at 100% -4%, var(--glow-b), transparent 70%), var(--bg);
+  }
+}
+
+.bg-card {
+  background: var(--card);
+}
+
+.bg-hero {
+  background: var(--hero);
+  border: 1px solid transparent;
+}
+
+.bg-accent-grad {
+  background: var(--accent-grad);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse {
+    display: none;
+  }
+}

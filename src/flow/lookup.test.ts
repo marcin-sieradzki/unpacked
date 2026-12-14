@@ -3,7 +3,10 @@ import { createLookup, type LookupState } from './lookup.ts'
 
 const WALLET = '7Fq3dGMdXn4LZfh1WnNwmrSQaNt6Fb3JYm1CQKxNpVrB'
 
-function setup(hash = '', readSol = async (_address: string) => 46_210_000_000n) {
+function setup(
+  hash = '',
+  readSol: (address: string) => Promise<bigint> = async () => 46_210_000_000n,
+) {
   const reads: string[] = []
   const location = { hash }
   const lookup = createLookup({
