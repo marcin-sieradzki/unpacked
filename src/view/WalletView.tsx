@@ -98,9 +98,9 @@ export function WalletView({
   return (
     <div className="flex flex-col gap-3 md:gap-4">
       <AddressField
-        key={state.address}
+        key={state.name ?? state.address}
         variant="bar"
-        initial={state.address}
+        initial={state.name ?? state.address}
         onLookUp={onLookUp}
         className="md:hidden"
       />
@@ -127,6 +127,7 @@ export function WalletView({
         <>
           <Summary
             address={state.address}
+            name={state.name}
             wallet={state.kind === 'loaded' ? state.wallet : null}
             checked={
               state.kind === 'loaded' ? { at: state.checkedAt, refreshing: state.refreshing } : null

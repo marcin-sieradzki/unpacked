@@ -3,6 +3,8 @@ import {
   createLookup,
   type AccountKind,
   type LookupState,
+  type NameReads,
+  type SolName,
   type Staking,
   type TokenAccount,
   type TokenInfo,
@@ -60,9 +62,11 @@ function setup(
     readTokenAccounts = async (): Promise<TokenAccount[]> => [usdcAccount],
     readStaking = async (): Promise<Staking> => ({ epoch: 768n, accounts: [] }),
     clock = { now: 1_000_000 },
+    names = { resolve: async (): Promise<SolName> => ({ kind: 'unknown' }) } as NameReads,
   } = {},
 ) {
   const reads: string[] = []
+  const resolved: string[] = []
   const tokenReads: string[] = []
   const stakeReads: string[] = []
   const location = { hash }
@@ -82,12 +86,18 @@ function setup(
       },
     },
     tokens,
+    names: {
+      resolve: (name) => {
+        resolved.push(name)
+        return names.resolve(name)
+      },
+    },
     hash: { read: () => location.hash, write: (value) => (location.hash = value) },
     now: () => clock.now,
   })
   const states: LookupState[] = []
   lookup.subscribe(() => states.push(lookup.getState()))
-  return { lookup, reads, tokenReads, stakeReads, location, states, clock }
+  return { lookup, reads, resolved, tokenReads, stakeReads, location, states, clock }
 }
 
 /** A state in a few words, for comparing sequences. */
@@ -399,6 +409,75 @@ describe('Lookup flow: Refresh', () => {
     await lookup.lookUp(OTHER)
     release()
     await refreshing
+    expect(lookup.getState()).toMatchObject({ kind: 'loaded', address: OTHER })
+  })
+})
+
+describe('Lookup flow: .sol names (ADR 0014)', () => {
+  const maria = { resolve: async (): Promise<SolName> => ({ kind: 'found', address: WALLET }) }
+
+  it('resolves a name, keeps the name in the hash and shows it beside the address', async () => {
+    const { lookup, reads, resolved, location, states } = setup('', undefined, { names: maria })
+    await lookup.lookUp(' Maria.sol ')
+    expect(resolved).toEqual(['maria.sol'])
+    expect(reads).toEqual([WALLET])
+    expect(location.hash).toBe('a=maria.sol')
+    expect(states[0]).toEqual({ kind: 'loading', address: WALLET, name: 'maria.sol' })
+    expect(lookup.getState()).toMatchObject({ kind: 'loaded', address: WALLET, name: 'maria.sol' })
+  })
+
+  it('loads the name in the hash on start', async () => {
+    const { lookup, resolved } = setup('#a=maria.sol', undefined, { names: maria })
+    await lookup.start()
+    expect(resolved).toEqual(['maria.sol'])
+    expect(lookup.getState()).toMatchObject({ kind: 'loaded', address: WALLET, name: 'maria.sol' })
+  })
+
+  it.each([
+    ['held as a collectible', 'collectible'],
+    ['nobody registered', 'unknown'],
+  ] as const)('answers a name %s without reading a Wallet', async (_label, kind) => {
+    const names = { resolve: async (): Promise<SolName> => ({ kind }) }
+    const { lookup, reads, location } = setup('', undefined, { names })
+    await lookup.lookUp('gallery.sol')
+    expect(lookup.getState()).toEqual({ kind: 'invalid', input: 'gallery.sol', because: kind })
+    expect(reads).toEqual([])
+    expect(location.hash).toBe('')
+  })
+
+  it('says the connection is busy when the name can’t be read, and resolves it again on Refresh', async () => {
+    let up = false
+    const names = {
+      resolve: async (): Promise<SolName> => {
+        if (!up) throw new Error('429')
+        return { kind: 'found', address: WALLET }
+      },
+    }
+    const { lookup, resolved } = setup('', undefined, { names })
+    await lookup.lookUp('maria.sol')
+    expect(lookup.getState()).toEqual({ kind: 'busy', address: 'maria.sol', name: 'maria.sol' })
+    up = true
+    await lookup.refresh()
+    expect(resolved).toEqual(['maria.sol', 'maria.sol'])
+    expect(lookup.getState()).toMatchObject({ kind: 'loaded', address: WALLET, name: 'maria.sol' })
+  })
+
+  it('keeps the name through a Refresh of the loaded Wallet, without resolving again', async () => {
+    const { lookup, resolved } = setup('', undefined, { names: maria })
+    await lookup.lookUp('maria.sol')
+    await lookup.refresh()
+    expect(resolved).toEqual(['maria.sol'])
+    expect(lookup.getState()).toMatchObject({ kind: 'loaded', address: WALLET, name: 'maria.sol' })
+  })
+
+  it('lets a newer lookup win over a name still resolving', async () => {
+    let answer: (name: SolName) => void = () => {}
+    const names = { resolve: () => new Promise<SolName>((done) => (answer = done)) }
+    const { lookup } = setup('', undefined, { names })
+    const slow = lookup.lookUp('maria.sol')
+    await lookup.lookUp(OTHER)
+    answer({ kind: 'found', address: WALLET })
+    await slow
     expect(lookup.getState()).toMatchObject({ kind: 'loaded', address: OTHER })
   })
 })

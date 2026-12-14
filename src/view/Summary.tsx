@@ -50,11 +50,14 @@ function CheckedAgo({ at }: { at: number }) {
 /** The hero: who, when (with Refresh), the summary sentence, and the Steady and Things to check tiles. */
 export function Summary({
   address,
+  name,
   wallet,
   checked,
   onRefresh,
 }: {
   address: string
+  /** The .sol name the person typed, shown before the address it resolved to (ADR 0014). */
+  name?: string
   wallet: WalletPicture | null
   /** When the Snapshot was read, and whether a Refresh is reading; null while loading. */
   checked: { at: number; refreshing: boolean } | null
@@ -97,6 +100,7 @@ export function Summary({
               <circle cx="7" cy="7" r="3" fill="var(--accent)" />
             </svg>
             <span>
+              {name && <span className="font-semibold text-text-2">{name} · </span>}
               <span className="font-number text-[12.5px]">{shortAddress(address)}</span> ·{' '}
               {!checked ? (
                 walletWords.loading

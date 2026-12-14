@@ -5,6 +5,7 @@ import { createDemoChain } from './adapters/demo-chain.ts'
 import { DEMO_EXAMPLE_DELEGATES, DEMO_KNOWN_DELEGATES } from './adapters/demo-snapshot.ts'
 import { createDemoTokens, DEMO_PRICES_FROM } from './adapters/demo-tokens.ts'
 import { createDemoWalletPort } from './adapters/demo-wallet.ts'
+import { createSolNames } from './adapters/sol-names.ts'
 import { createSolanaReader } from './adapters/solana-reader.ts'
 import { createActivity } from './flow/activity.ts'
 import { createConnection } from './flow/connection.ts'
@@ -23,6 +24,8 @@ export function createDemoFlows(
   const lookup = createLookup({
     reader,
     tokens: createDemoTokens(options),
+    // maria.sol is the Demo wallet's name, on the Demo chain (ADR 0014).
+    names: createSolNames({ reader }),
     // The demo's address is nobody's, so it stays out of the URL; `?demo` says demo (ADR 0010).
     hash: { read: () => '', write: () => {} },
     permissions: {

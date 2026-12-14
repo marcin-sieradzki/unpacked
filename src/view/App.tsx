@@ -55,7 +55,7 @@ export function App({
   return (
     <>
       <Header
-        loadedAddress={shown?.address ?? null}
+        loadedAddress={shown ? (shown.name ?? shown.address) : null}
         onLookUp={lookUp}
         wallet={headerWallet}
         onWalletPress={() =>
@@ -72,7 +72,7 @@ export function App({
         {lookedUpWhileConnected && shown && (
           <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[18px] border border-line bg-chip py-2 pr-2 pl-4 text-sm md:mb-4">
             <span className="min-w-0 flex-[1_1_220px] text-text-2">
-              {mine.lookingAt(shortAddress(shown.address))}
+              {mine.lookingAt(shown.name ?? shortAddress(shown.address))}
             </span>
             <Button
               onClick={() => void connection.showMine()}
@@ -95,6 +95,7 @@ export function App({
         ) : (
           <StartScreen
             invalidInput={state.kind === 'invalid' ? state.input : null}
+            invalidBecause={state.kind === 'invalid' ? state.because : undefined}
             onLookUp={lookUp}
             onConnect={() => openDialog(true)}
             onDemo={onDemo}

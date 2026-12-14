@@ -27,12 +27,15 @@ export function AddressField({
   variant,
   initial = '',
   invalid = false,
+  error = field.invalid,
   onLookUp,
   className,
 }: {
   variant: Variant
   initial?: string
   invalid?: boolean
+  /** What to say when it is invalid; that it is not an address unless told otherwise. */
+  error?: string
   onLookUp: (input: string) => void
   className?: string
 }) {
@@ -91,7 +94,7 @@ export function AddressField({
           )}
         </div>
         <FieldError match={invalid} className="mt-2 ml-0.5 text-[13.5px] font-semibold text-neg">
-          {field.invalid}
+          {error}
         </FieldError>
       </Field>
     </form>

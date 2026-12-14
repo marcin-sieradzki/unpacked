@@ -69,6 +69,16 @@ export type TokenReads = {
   ): Promise<{ failed: boolean }>
 }
 
+/** What a .sol name points to (ADR 0014). */
+export type SolName =
+  { kind: 'found'; address: string } | { kind: 'collectible' } | { kind: 'unknown' }
+
+/** What the lookup needs from the .sol resolver: one read; a failed read throws. */
+export type NameReads = { resolve(name: string): Promise<SolName> }
+
+/** True for input meant as a .sol name. */
+const isSolName = (text: string) => /\.sol$/i.test(text)
+
 /** The URL hash without its `#`, so the address never reaches a server (ADR 0010). */
 export type HashPort = {
   read(): string
@@ -77,11 +87,14 @@ export type HashPort = {
 
 export type LookupState =
   | { kind: 'start' }
-  | { kind: 'invalid'; input: string }
-  | { kind: 'loading'; address: string }
+  /** Not an address; or a .sol name held as a Collectible, or one nobody registered. */
+  | { kind: 'invalid'; input: string; because?: 'collectible' | 'unknown' }
+  | { kind: 'loading'; address: string; name?: string }
   | {
       kind: 'loaded'
       address: string
+      /** The .sol name the person typed, shown beside the address (ADR 0014). */
+      name?: string
       wallet: WalletPicture
       /** The Snapshot's Token accounts. */
       accounts: TokenAccount[]
@@ -95,11 +108,12 @@ export type LookupState =
       approvals: ReadonlyMap<string, ApprovalDate>
     }
   /** Odd input: the address is real but not a Wallet, so no Snapshot is read. */
-  | { kind: 'not-a-wallet'; address: string; account: NotAWallet }
+  | { kind: 'not-a-wallet'; address: string; name?: string; account: NotAWallet }
   /** A Wallet with no SOL and no Token accounts: "nothing in it right now". */
-  | { kind: 'empty'; address: string; checkedAt: number }
+  | { kind: 'empty'; address: string; name?: string; checkedAt: number }
   /** The proxy failed or limited the rate: the Solana connection is busy (ADR 0008). */
-  | { kind: 'busy'; address: string }
+  /** `address` is the name itself when the name could not be resolved. */
+  | { kind: 'busy'; address: string; name?: string }
 
 export type Lookup = Store<LookupState> & {
   /** Looks up what the person typed; odd input never reaches the network. */
@@ -115,6 +129,8 @@ export type Lookup = Store<LookupState> & {
 export function createLookup(deps: {
   reader: LookupReads
   tokens: TokenReads
+  /** The .sol resolver; without it a name is odd input. */
+  names?: NameReads
   hash: HashPort
   /** The clock for "checked just now"; Date.now unless a test passes its own. */
   now?: () => number
@@ -156,9 +172,9 @@ export function createLookup(deps: {
     }
   }
 
-  async function load(address: string, quietly = false) {
-    const ticket = ++latest
-    if (!quietly) store.set({ kind: 'loading', address })
+  async function load(address: string, name?: string, quietly = false, ticket = ++latest) {
+    const named = name === undefined ? {} : { name }
+    if (!quietly) store.set({ kind: 'loading', address, ...named })
     let lamports: bigint
     let accounts: TokenAccount[]
     let staking: Staking
@@ -167,7 +183,7 @@ export function createLookup(deps: {
       const account = await deps.reader.classify(address)
       if (ticket !== latest) return
       if (account.kind !== 'wallet') {
-        store.set({ kind: 'not-a-wallet', address, account })
+        store.set({ kind: 'not-a-wallet', address, ...named, account })
         return
       }
       lamports = account.lamports
@@ -177,13 +193,13 @@ export function createLookup(deps: {
         deps.reader.readStaking(address),
       ])
     } catch {
-      if (ticket === latest) store.set({ kind: 'busy', address })
+      if (ticket === latest) store.set({ kind: 'busy', address, ...named })
       return
     }
     if (ticket !== latest) return
     const checkedAt = now()
     if (lamports === 0n && accounts.length === 0 && staking.accounts.length === 0) {
-      store.set({ kind: 'empty', address, checkedAt })
+      store.set({ kind: 'empty', address, ...named, checkedAt })
       return
     }
 
@@ -199,6 +215,7 @@ export function createLookup(deps: {
       store.set({
         kind: 'loaded',
         address,
+        ...named,
         wallet,
         accounts,
         tokens: new Map(tokens),
@@ -264,11 +281,31 @@ export function createLookup(deps: {
     )
   }
 
+  /** A .sol name to its Wallet (ADR 0014); the hash keeps the name, never the address. */
+  async function lookUpName(names: NameReads, name: string) {
+    const ticket = ++latest
+    let answer: SolName
+    try {
+      answer = await names.resolve(name)
+    } catch {
+      if (ticket === latest) store.set({ kind: 'busy', address: name, name })
+      return
+    }
+    if (ticket !== latest) return
+    if (answer.kind !== 'found') {
+      store.set({ kind: 'invalid', input: name, because: answer.kind })
+      return
+    }
+    deps.hash.write(`a=${name}`)
+    await load(answer.address, name, false, ticket)
+  }
+
   return {
     getState: store.getState,
     subscribe: store.subscribe,
     async lookUp(input) {
       const address = input.trim()
+      if (isSolName(address) && deps.names) return lookUpName(deps.names, address.toLowerCase())
       if (!isSolanaAddress(address)) {
         latest += 1
         store.set({ kind: 'invalid', input })
@@ -279,15 +316,19 @@ export function createLookup(deps: {
     },
     async start() {
       const address = new URLSearchParams(deps.hash.read().replace(/^#/, '')).get('a')?.trim()
-      if (address && isSolanaAddress(address)) await load(address)
+      if (address && isSolName(address) && deps.names)
+        await lookUpName(deps.names, address.toLowerCase())
+      else if (address && isSolanaAddress(address)) await load(address)
     },
     async refresh() {
       const state = store.getState()
       if (state.kind === 'start' || state.kind === 'invalid') return
       if (state.kind === 'loaded') {
         store.set({ ...state, refreshing: true })
-        await load(state.address, true)
-      } else await load(state.address)
+        await load(state.address, state.name, true)
+      } else if (state.kind === 'busy' && state.name === state.address && deps.names)
+        await lookUpName(deps.names, state.name)
+      else await load(state.address, state.name)
     },
     findApprovalDate,
   }
