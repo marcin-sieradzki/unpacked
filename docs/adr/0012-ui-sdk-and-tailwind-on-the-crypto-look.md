@@ -1,0 +1,5 @@
+# ui-sdk components, Tailwind and tailwind-merge on the approved crypto look; real logos
+
+As in the live market view (its ADR 0015) and Routescope (its ADR 0013): controls and dialogs are `@ui-sdk/react` components styled with Tailwind, classes combined through `tailwind-merge`, on the approved Unpacked "crypto look" tokens (near-black with cyan glows and gradient actions in the dark theme, deep blue on light) as CSS variables for both themes, with Perron's fonts (Schibsted Grotesk, Familjen Grotesk, JetBrains Mono for numbers). A contrast script runs in `npm run check`; Permission levels and Steadiness never rely on colour alone. The theme follows the system on the first visit and the toggle is remembered.
+
+Logos are the real ones: Guide tokens' logos are saved in the repo; other Verified tokens' come from Jupiter's icon URL, lazy, fixed size, `referrerpolicy="no-referrer"`, with a fallback disc. Unverified tokens always get the fallback disc, so no image chosen by a stranger is ever loaded.
