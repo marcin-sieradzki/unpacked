@@ -130,23 +130,29 @@ describe('Jupiter tokens', () => {
     expect(calls[1]!.at - calls[0]!.at).toBe(2200)
   })
 
-  it('waits for the rate limit reset after a 429 and tries again', async () => {
-    let first = true
-    const { read, calls, chunks, clock } = setup((asked) => {
-      if (first) {
-        first = false
-        return new Response('slow down', {
-          status: 429,
-          headers: { 'x-ratelimit-reset': String(Math.floor(clock.now() / 1000) + 10) },
-        })
-      }
-      return Response.json(asked.map((id) => ({ id, name: id, symbol: id, decimals: 6 })))
-    })
-    expect(await read(['a'])).toEqual({ failed: false })
-    expect(calls).toHaveLength(2)
-    expect(calls[1]!.at - calls[0]!.at).toBe(10_000)
-    expect(chunks).toHaveLength(1)
-  })
+  it.each([
+    ['a Unix time in seconds', (nowMs: number) => String(Math.floor(nowMs / 1000) + 10), 10_000],
+    ['seconds until the reset', () => '7', 7_000],
+  ])(
+    'waits for the rate limit reset after a 429, given as %s, and tries again',
+    async (_label, reset, gap) => {
+      let first = true
+      const { read, calls, chunks, clock } = setup((asked) => {
+        if (first) {
+          first = false
+          return new Response('slow down', {
+            status: 429,
+            headers: { 'x-ratelimit-reset': reset(clock.now()) },
+          })
+        }
+        return Response.json(asked.map((id) => ({ id, name: id, symbol: id, decimals: 6 })))
+      })
+      expect(await read(['a'])).toEqual({ failed: false })
+      expect(calls).toHaveLength(2)
+      expect(calls[1]!.at - calls[0]!.at).toBe(gap)
+      expect(chunks).toHaveLength(1)
+    },
+  )
 
   it('stops without prices when Jupiter fails, keeping what already landed', async () => {
     let count = 0

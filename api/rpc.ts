@@ -6,12 +6,14 @@
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>
 
 export type RpcProxyOptions = {
-  /** Helius' URL with the key; it never leaves the server. */
-  upstreamUrl: string
+  /** Helius' URL with the key; it never leaves the server. Null when there is no key: 503. */
+  upstreamUrl: string | null
   upstream: Fetch
   log: (line: string) => void
   /** Milliseconds, for the per-IP counter. */
   now: () => number
+  /** This deployment's own Vercel hosts (`VERCEL_URL`, `VERCEL_BRANCH_URL`), allowed as Origins. */
+  deploymentHosts?: readonly (string | undefined)[]
 }
 
 export const MAX_BODY_BYTES = 16 * 1024
@@ -24,11 +26,8 @@ const TOKEN = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'
 const TOKEN_2022 = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb'
 const STAKE = 'Stake11111111111111111111111111111111111111'
 
-const ORIGINS = [
-  /^https:\/\/unpacked\.marcinsieradzki\.com$/,
-  /^https:\/\/unpacked(-[a-z0-9-]+)?\.vercel\.app$/,
-  /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/,
-]
+const ORIGINS = ['https://unpacked.marcinsieradzki.com', 'https://unpacked-ashy.vercel.app']
+const LOCAL_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/
 
 type Call = { jsonrpc: '2.0'; id?: unknown; method: string; params?: unknown }
 /** A call's params as the rules see them; returns the params to send, or null to refuse. */
@@ -96,7 +95,9 @@ const RULES: Record<string, Rule> = {
   simulateTransaction: (params) => (list(params) && isString(list(params)?.[0]) ? params : null),
   getSignatureStatuses: (params) => {
     const p = list(params)
-    return p && Array.isArray(p[0]) && p[0].every(isString) ? p : null
+    if (!p || !Array.isArray(p[0]) || p[0].length > 20 || !p[0].every(isString)) return null
+    if (!optionalConfig(p[1]) || p.length > 2) return null
+    return [p[0], { ...(p[1] as object), searchTransactionHistory: false }]
   },
   getBlockHeight: anything,
   getAssetBatch: (params) =>
@@ -124,6 +125,10 @@ function clientIp(request: Request): string {
 }
 
 export function createRpcProxy(options: RpcProxyOptions) {
+  const origins = new Set([
+    ...ORIGINS,
+    ...(options.deploymentHosts ?? []).filter(Boolean).map((host) => `https://${host}`),
+  ])
   const counts = new Map<string, { start: number; count: number }>()
 
   /** True while this IP is within its limit for the current minute. */
@@ -142,7 +147,8 @@ export function createRpcProxy(options: RpcProxyOptions) {
   async function handle(request: Request, methods: string[]): Promise<Response> {
     if (request.method !== 'POST') return refusal(405, 'Only POST')
     const origin = request.headers.get('origin') ?? ''
-    if (!ORIGINS.some((pattern) => pattern.test(origin))) return refusal(403, 'Origin not allowed')
+    if (!origins.has(origin) && !LOCAL_ORIGIN.test(origin))
+      return refusal(403, 'Origin not allowed')
     if (!counted(clientIp(request))) return refusal(429, 'Too many requests')
 
     const declared = Number(request.headers.get('content-length') ?? 0)
@@ -170,6 +176,10 @@ export function createRpcProxy(options: RpcProxyOptions) {
       sent.push(params === undefined ? { ...c } : { ...c, params })
     }
 
+    if (options.upstreamUrl === null) {
+      options.log('rpc HELIUS_API_KEY is not set')
+      return refusal(503, 'Solana connection is not set up')
+    }
     try {
       const answer = await options.upstream(options.upstreamUrl, {
         method: 'POST',
@@ -195,12 +205,14 @@ export function createRpcProxy(options: RpcProxyOptions) {
   }
 }
 
-/** Vercel's entry: Helius with the key from the environment. */
+/** Vercel's entry: Helius with the key from the environment; 503 without one. */
+const key = process.env.HELIUS_API_KEY
 const proxy = createRpcProxy({
-  upstreamUrl: `https://mainnet.helius-rpc.com/?api-key=${process.env.HELIUS_API_KEY ?? ''}`,
+  upstreamUrl: key ? `https://mainnet.helius-rpc.com/?api-key=${key}` : null,
   upstream: (url, init) => fetch(url, init),
   log: (line) => console.log(line),
   now: () => Date.now(),
+  deploymentHosts: [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL],
 })
 
 export function POST(request: Request): Promise<Response> {

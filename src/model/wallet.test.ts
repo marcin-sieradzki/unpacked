@@ -79,7 +79,7 @@ describe('Wallet model: Holdings', () => {
     expect(wallet.holdings[0]!.usd).toBeCloseTo(1839.816)
   })
 
-  it('recognises tokens by mint only: a fake "USDC" is not Steady and not counted', () => {
+  it('recognises tokens by mint only: a fake "USDC" is not Steady, not counted, and Small and unknown', () => {
     const wallet = unpack(
       [account(USDC, 100_000_000n, 6), account(FAKE_USDC, 2_500_000_000n, 6)],
       [
@@ -87,7 +87,9 @@ describe('Wallet model: Holdings', () => {
         info(FAKE_USDC, { symbol: 'USDC', name: 'USD Coin', verified: false, usdPrice: 1 }),
       ],
     )
-    const fake = byId(wallet.holdings, FAKE_USDC)!
+    // Unpacked never uses an Unverified token's price, so it counts as without one.
+    expect(wallet.holdings.map((h) => h.id)).toEqual([USDC])
+    const fake = byId(wallet.small, FAKE_USDC)!
     expect(fake.steadiness).toBe('not-verified')
     expect(fake.name).toBe('USDC')
     expect(fake.what).not.toContain('worth $1')
@@ -151,7 +153,7 @@ describe('Wallet model: Steadiness outside the Token guide', () => {
       [account(mint, 5_000_000n, 6)],
       [info(mint, { ...fields } as Partial<TokenInfo>)],
     )
-    expect(wallet.holdings[0]!.steadiness).toBe(expected)
+    expect([...wallet.holdings, ...wallet.small][0]!.steadiness).toBe(expected)
   })
 
   it('keeps a Guide token’s Steadiness even when Jupiter calls it unverified', () => {

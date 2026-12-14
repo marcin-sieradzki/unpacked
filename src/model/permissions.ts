@@ -56,9 +56,12 @@ export type Permission = {
 const U64_MAX = 18_446_744_073_709_551_615n
 const LEVEL_ORDER: Record<PermissionLevel, number> = { red: 0, amber: 1, green: 2 }
 
-/** A token that exists once: no decimals and a supply of one in this Wallet (GLOSSARY: Collectible). */
+/**
+ * A token that exists once: no decimals and at most one in this Wallet (GLOSSARY: Collectible). An
+ * emptied one still reads as a Collectible, so a Delegate left on it is named as one.
+ */
 export const isCollectible = (account: TokenAccount) =>
-  account.decimals === 0 && account.amount === 1n
+  account.decimals === 0 && account.amount <= 1n
 
 function knownFor(delegate: string, facts: AccessFacts): KnownDelegate | undefined {
   const owner = facts.owners.get(delegate) ?? null

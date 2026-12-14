@@ -41,6 +41,7 @@ export const MAX_CHUNKS = 5
 export const SPACING_MS = 2200
 const RETRIES_AFTER_429 = 2
 const WAIT_WITHOUT_RESET_MS = 10_000
+const UNIX_SECONDS_FLOOR = 1e9
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null
@@ -97,8 +98,12 @@ export function createJupiterTokens(deps: {
       }
       if (response.status === 429) {
         const reset = Number(response.headers.get('x-ratelimit-reset'))
-        notBefore =
-          Number.isFinite(reset) && reset > 0 ? reset * 1000 : lastCall + WAIT_WITHOUT_RESET_MS
+        // Unix seconds, or seconds until the reset: a value below 1e9 cannot be a Unix time.
+        notBefore = !(Number.isFinite(reset) && reset > 0)
+          ? lastCall + WAIT_WITHOUT_RESET_MS
+          : reset < UNIX_SECONDS_FLOOR
+            ? lastCall + reset * 1000
+            : reset * 1000
         continue
       }
       if (!response.ok) return null

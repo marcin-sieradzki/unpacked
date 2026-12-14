@@ -167,6 +167,15 @@ describe('Wallet model: Known delegates', () => {
     ])
   })
 
+  it('still reads an emptied Collectible with a Delegate as a Collectible', () => {
+    const emptied = account(NFT, 0n, 0, [LISTING, 1n])
+    const wallet = unpack([emptied], { names: new Map([[NFT, 'Mad Lads #4127']]) })
+    expect(wallet.permissions?.map((p) => p.token)).toEqual([
+      { kind: 'collectible', name: 'Mad Lads #4127' },
+    ])
+    expect(wallet.collectibles).toBe(0)
+  })
+
   it('carries the demo’s example words only when they are passed in', () => {
     const jup = account(JUP, 1_250_000_000n, 6, [OTHER_APP, U64_MAX])
     const demo = unpack([jup], {

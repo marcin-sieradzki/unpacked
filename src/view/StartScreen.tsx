@@ -1,6 +1,7 @@
 import { Button } from '@ui-sdk/react/button'
 import { field, shows, start } from '../copy.ts'
 import { AddressField } from './AddressField.tsx'
+import { cn } from './cn.ts'
 import { Icon, type IconName } from './icons.tsx'
 import { WordsCard } from './WordsCard.tsx'
 
@@ -139,7 +140,10 @@ export function StartScreen({
                   <span className="block text-[12.5px] leading-[1.4] text-muted">{coin.short}</span>
                 </span>
                 <span
-                  className={`flex-none rounded-full px-[9px] py-[3px] text-[11.5px] font-semibold whitespace-nowrap ${FEEL[look.feel]}`}
+                  className={cn(
+                    'flex-none rounded-full px-[9px] py-[3px] text-[11.5px] font-semibold whitespace-nowrap',
+                    FEEL[look.feel],
+                  )}
                 >
                   {coin.feel}
                 </span>

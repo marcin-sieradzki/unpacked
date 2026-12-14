@@ -43,7 +43,7 @@ A token Jupiter marks as verified. Verified means it is the real token of that n
 A token Jupiter does not mark as verified. Its price is never counted in the Wallet's total.
 
 **Steadiness**:
-How much a Holding's value tends to move, in one of five words: Steady, Moves with crypto, Jumpy, Very jumpy, or Not verified.
+How much a Holding's value tends to move, in one of five words: Steady, Moves with crypto, Jumpy, Very jumpy, or Not verified. A token outside the Token guide that Jupiter could not tell us about (Jupiter is down) reads Can't check right now.
 _Avoid_: Volatility, risk (in copy)
 
 **Stablecoin**:

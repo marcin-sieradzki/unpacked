@@ -43,10 +43,10 @@ describe('Demo wallet on the Demo chain', () => {
       ['JUP', 1150],
       ['BONK', 1106],
       ['PYUSD', 25],
-      // The fake "USDC" has a price on Jupiter but is not verified: shown, never counted.
-      ['USDC', null],
     ])
-    expect(wallet.small.map((h) => h.symbol)).toEqual(['RAY', 'GIFT'])
+    // The fake "USDC" has a price on Jupiter but is not verified: its price is never used, so it
+    // is Small and unknown.
+    expect(wallet.small.map((h) => h.symbol).sort()).toEqual(['GIFT', 'RAY', 'USDC'])
     expect(wallet.collectibles).toBe(1)
     // 7,218.46 + 1,839.82 + 1,558.81 + 1,150.13 + 1,105.50 + 24.995, plus 23.0376828 staked SOL
     // at $156.21 = 3,598.72.

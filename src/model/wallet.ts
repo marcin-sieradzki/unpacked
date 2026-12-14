@@ -121,6 +121,9 @@ function wordsFor(mint: string, symbol: string, info: TokenInfo | undefined) {
   return category.verified(symbol)
 }
 
+/** A Holding before the Wallet's total and Permanent delegates are known. */
+type Unpriced = Omit<Holding, 'share'>
+
 const usdOf = (amount: bigint, decimals: number, price: number) =>
   (Number(amount) / 10 ** decimals) * price
 
@@ -131,7 +134,8 @@ function fromGuide(
   amount: bigint,
   decimals: number,
   info: TokenInfo | undefined,
-): Holding {
+  creatorCanMove: boolean,
+): Unpriced {
   const price = info?.usdPrice ?? null
   return {
     id,
@@ -144,15 +148,20 @@ function fromGuide(
     amount,
     decimals,
     usd: price === null ? null : usdOf(amount, decimals, price),
-    share: null,
     counted: true,
     liquidStaking: guide.liquidStaking === true,
     logo: { kind: 'guide', mint: logoMint },
-    creatorCanMove: false,
+    creatorCanMove,
   }
 }
 
-function fromInfo(mint: string, amount: bigint, decimals: number, info?: TokenInfo): Holding {
+function fromInfo(
+  mint: string,
+  amount: bigint,
+  decimals: number,
+  info: TokenInfo | undefined,
+  creatorCanMove: boolean,
+): Unpriced {
   const symbol = info?.symbol || info?.name || `${mint.slice(0, 4)}…`
   const verified = info?.verified === true
   const price = verified ? info.usdPrice : null
@@ -165,23 +174,25 @@ function fromInfo(mint: string, amount: bigint, decimals: number, info?: TokenIn
     amount,
     decimals,
     usd: price === null ? null : usdOf(amount, decimals, price),
-    share: null,
     counted: verified,
     liquidStaking: verified && info.tags.includes('lst'),
     logo:
       verified && info.icon
         ? { kind: 'icon', url: info.icon }
         : { kind: 'disc', glyph: symbol.slice(0, 1).toUpperCase() },
-    creatorCanMove: false,
+    creatorCanMove,
   }
 }
 
-/** Small and unknown (GLOSSARY): worth under a cent, or an Unverified or unknown token without a price. */
-function isSmall(holding: Holding, info: TokenInfo | undefined, prices: PriceStatus): boolean {
+/**
+ * Small and unknown (GLOSSARY): worth under a cent, or an Unverified or unknown token without a
+ * price. An Unverified token's price is never used, so it always counts as without one.
+ */
+function isSmall(holding: Unpriced, info: TokenInfo | undefined, prices: PriceStatus): boolean {
   if (holding.usd !== null) return holding.usd < ONE_CENT
   if (holding.logo.kind === 'guide') return false
   if (!info) return prices !== 'unavailable'
-  return !info.verified && info.usdPrice === null
+  return !info.verified
 }
 
 export function unpackWallet(input: WalletInput): WalletPicture {
@@ -200,11 +211,13 @@ export function unpackWallet(input: WalletInput): WalletPicture {
     })
   }
 
-  const all: { holding: Holding; info: TokenInfo | undefined }[] = []
+  const access = input.access
+  const canMove = (mint: string) => (access?.permanent.get(mint) ?? null) !== null
+  const all: { holding: Unpriced; info: TokenInfo | undefined }[] = []
   if (input.lamports > 0n) {
     const info = input.tokens.get(WRAPPED_SOL_MINT)
     all.push({
-      holding: fromGuide('sol', WRAPPED_SOL_MINT, NATIVE_SOL, input.lamports, 9, info),
+      holding: fromGuide('sol', WRAPPED_SOL_MINT, NATIVE_SOL, input.lamports, 9, info, false),
       info,
     })
   }
@@ -213,16 +226,17 @@ export function unpackWallet(input: WalletInput): WalletPicture {
     const guide = TOKEN_GUIDE[mint]
     all.push({
       holding: guide
-        ? fromGuide(mint, mint, guide, amount, decimals, info)
-        : fromInfo(mint, amount, decimals, info),
+        ? fromGuide(mint, mint, guide, amount, decimals, info, canMove(mint))
+        : fromInfo(mint, amount, decimals, info, canMove(mint)),
       info,
     })
   }
 
-  const holdings: Holding[] = []
+  const listed: Unpriced[] = []
   const small: Holding[] = []
   for (const { holding, info } of all)
-    (isSmall(holding, info, input.prices) ? small : holdings).push(holding)
+    if (isSmall(holding, info, input.prices)) small.push({ ...holding, share: null })
+    else listed.push(holding)
 
   const solPrice = input.tokens.get(WRAPPED_SOL_MINT)?.usdPrice ?? null
   const staked = (input.staking?.accounts ?? [])
@@ -230,24 +244,21 @@ export function unpackWallet(input: WalletInput): WalletPicture {
     .sort((a, b) => (a.lamports === b.lamports ? 0 : a.lamports > b.lamports ? -1 : 1))
   const stakedUsd = staked.reduce((sum, s) => sum + (s.usd ?? 0), 0)
 
-  const priced = holdings.filter((h) => h.counted && h.usd !== null)
+  const priced = listed.filter((h) => h.counted && h.usd !== null)
   const total =
     input.prices === 'unavailable' || priced.length + (stakedUsd > 0 ? 1 : 0) === 0
       ? null
       : priced.reduce((sum, h) => sum + h.usd!, 0) + stakedUsd
-  for (const holding of holdings)
-    if (total && holding.counted && holding.usd !== null) holding.share = holding.usd / total
-  holdings.sort((a, b) => (b.usd ?? -1) - (a.usd ?? -1))
+  const holdings: Holding[] = listed
+    .map((h) => ({ ...h, share: total && h.counted && h.usd !== null ? h.usd / total : null }))
+    .sort((a, b) => (b.usd ?? -1) - (a.usd ?? -1))
 
   const steady = priced.filter((h) => h.steadiness === 'steady')
   const steadyShare = total ? steady.reduce((sum, h) => sum + h.usd!, 0) / total : null
 
-  const access = input.access
   let permissions: Permission[] | null = null
   let thingsToCheck: number | null = null
   if (access) {
-    for (const { holding } of all)
-      holding.creatorCanMove = (access.permanent.get(holding.id) ?? null) !== null
     const symbolOf = (mint: string) =>
       TOKEN_GUIDE[mint]?.symbol ||
       input.tokens.get(mint)?.symbol ||

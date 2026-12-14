@@ -64,7 +64,6 @@ export function App({
   const [connecting, setConnecting] = useState(false)
   // Mounted from the first open on, so it can animate closed afterwards.
   const [dialogWanted, setDialogWanted] = useState(false)
-  const lookUp = onLookUp
   useEffect(preloadLater, [])
   const shown = state.kind === 'start' || state.kind === 'invalid' ? null : state
   const { status } = wallet
@@ -91,7 +90,7 @@ export function App({
     <>
       <Header
         loadedAddress={shown ? (shown.name ?? shown.address) : null}
-        onLookUp={lookUp}
+        onLookUp={onLookUp}
         wallet={headerWallet}
         onWalletPress={() =>
           headerWallet.kind === 'demo'
@@ -125,7 +124,7 @@ export function App({
               activity={activity}
               base={onScreen(state, wallet) === 'connected' ? base : null}
               canTakeBack={onScreen(state, wallet) === 'connected'}
-              onLookUp={lookUp}
+              onLookUp={onLookUp}
               onRefresh={() => void lookup.refresh()}
               onPermissionVisible={(tokenAccount) => void lookup.findApprovalDate(tokenAccount)}
               revokes={revokes.rows}
@@ -140,7 +139,7 @@ export function App({
           <StartScreen
             invalidInput={state.kind === 'invalid' ? state.input : null}
             invalidBecause={state.kind === 'invalid' ? state.because : undefined}
-            onLookUp={lookUp}
+            onLookUp={onLookUp}
             onConnect={() => openDialog(true)}
             onDemo={onDemo}
           />

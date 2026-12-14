@@ -4,6 +4,9 @@ import { createRpcProxy } from './rpc.ts'
 const ORIGIN = 'https://unpacked.marcinsieradzki.com'
 const WALLET = '7Fq3dGMdXn4LZfh1WnNwmrSQaNt6Fb3JYm1CQKxNpVrB'
 
+const PREVIEW = 'unpacked-abc123-marcin-sieradzkis-projects.vercel.app'
+const BRANCH = 'unpacked-git-some-branch-marcin-sieradzkis-projects.vercel.app'
+
 function setup(options: { now?: () => number } = {}) {
   const upstreamCalls: { url: string; body: unknown }[] = []
   const logs: string[] = []
@@ -17,6 +20,7 @@ function setup(options: { now?: () => number } = {}) {
     },
     log: (line) => logs.push(line),
     now: options.now ?? (() => 0),
+    deploymentHosts: [PREVIEW, BRANCH],
   })
   return { proxy, upstreamCalls, logs }
 }
@@ -137,6 +141,36 @@ describe('RPC proxy', () => {
     expect(response.status).toBe(403)
   })
 
+  it('caps getSignatureStatuses at 20 and never searches the whole history', async () => {
+    const { proxy, upstreamCalls } = setup()
+    const sigs = (n: number) => Array.from({ length: n }, (_, i) => `sig${i}`)
+    expect((await proxy(post(call('getSignatureStatuses', [sigs(21)])))).status).toBe(403)
+    const response = await proxy(
+      post(call('getSignatureStatuses', [sigs(20), { searchTransactionHistory: true }])),
+    )
+    expect(response.status).toBe(200)
+    expect(upstreamCalls.map((c) => (c.body as { params: unknown }).params)).toEqual([
+      [sigs(20), { searchTransactionHistory: false }],
+    ])
+  })
+
+  it('answers 503 and says why, without calling anyone, when it has no Helius key', async () => {
+    const logs: string[] = []
+    let called = false
+    const proxy = createRpcProxy({
+      upstreamUrl: null,
+      upstream: async () => {
+        called = true
+        return Response.json({})
+      },
+      log: (line) => logs.push(line),
+      now: () => 0,
+    })
+    expect((await proxy(post(call('getBalance', [WALLET])))).status).toBe(503)
+    expect(called).toBe(false)
+    expect(logs).toContain('rpc HELIUS_API_KEY is not set')
+  })
+
   it('forces getTransaction to jsonParsed and version 0', async () => {
     const { proxy, upstreamCalls } = setup()
     await proxy(
@@ -182,8 +216,11 @@ describe('RPC proxy', () => {
 
   it.each([
     'https://unpacked.marcinsieradzki.com',
-    'https://unpacked-git-some-branch-marcin-sieradzkis-projects.vercel.app',
+    'https://unpacked-ashy.vercel.app',
+    `https://${PREVIEW}`,
+    `https://${BRANCH}`,
     'http://localhost:5173',
+    'http://localhost',
     'http://127.0.0.1:4173',
   ])('answers the Origin %s', async (origin) => {
     const { proxy } = setup()
@@ -195,6 +232,8 @@ describe('RPC proxy', () => {
     'https://evil.example',
     'https://unpacked.marcinsieradzki.com.evil.example',
     'https://someone-else.vercel.app',
+    'https://unpacked-attacker.vercel.app',
+    'https://unpacked-git-other-branch-marcin-sieradzkis-projects.vercel.app',
     'http://unpacked.marcinsieradzki.com',
   ])('refuses the Origin %s', async (origin) => {
     expect((await refused(call('getBalance', [WALLET]), { origin })).status).toBe(403)
