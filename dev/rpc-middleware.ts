@@ -1,9 +1,10 @@
 // Mounts POST /api/rpc in Vite's dev and preview servers, so nobody needs `vercel dev` (ADR 0001).
-// With HELIUS_API_KEY set it calls Helius; without it, the Captures in fixtures/.
+// With HELIUS_API_KEY set it calls Helius; without it, the Captures in fixtures/. Also answers
+// /dev/jupiter from the Jupiter Capture, for builds made with VITE_JUPITER_URL=/dev/jupiter.
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Plugin } from 'vite'
 import { createRpcProxy } from '../api/rpc.ts'
-import { fixtureUpstream } from './fixture-upstream.ts'
+import { fixtureJupiterSearch, fixtureUpstream } from './fixture-upstream.ts'
 
 function devProxy() {
   const key = process.env.HELIUS_API_KEY
@@ -42,6 +43,15 @@ export function rpcMiddleware(): Plugin {
         const response = await proxy(await toRequest(req))
         res.statusCode = response.status
         response.headers.forEach((value, name) => res.setHeader(name, value))
+        res.end(Buffer.from(await response.arrayBuffer()))
+      })()
+    })
+    server.middlewares.use('/dev/jupiter/tokens/v2/search', (req, res) => {
+      void (async () => {
+        await new Promise((resolve) => setTimeout(resolve, 400))
+        const response = fixtureJupiterSearch(req.url ?? '/')
+        res.statusCode = response.status
+        res.setHeader('content-type', 'application/json')
         res.end(Buffer.from(await response.arrayBuffer()))
       })()
     })

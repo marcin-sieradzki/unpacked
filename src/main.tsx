@@ -7,13 +7,21 @@ import '@fontsource/jetbrains-mono/latin-500.css'
 import './view/styles.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { createJupiterTokens } from './adapters/jupiter-tokens.ts'
 import { createSolanaReader } from './adapters/solana-reader.ts'
 import { createLookup } from './flow/lookup.ts'
 import { App } from './view/App.tsx'
 
 const reader = createSolanaReader({ endpoint: '/api/rpc', fetch: (url, init) => fetch(url, init) })
+const tokens = createJupiterTokens({
+  // Keyless from the browser (ADR 0016); VITE_JUPITER_URL=/dev/jupiter replays the Capture in dev.
+  base: import.meta.env.VITE_JUPITER_URL ?? 'https://api.jup.ag',
+  fetch: (url, init) => fetch(url, init),
+  clock: { now: () => Date.now(), sleep: (ms) => new Promise((done) => setTimeout(done, ms)) },
+})
 const lookup = createLookup({
   reader,
+  tokens,
   // The address stays in the hash, never the query (ADR 0010).
   hash: {
     read: () => location.hash,

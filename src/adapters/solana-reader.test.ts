@@ -1,6 +1,7 @@
-import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import getBalance from '../../fixtures/rpc/getBalance.json'
+import token2022Accounts from '../../fixtures/rpc/getTokenAccountsByOwner.token-2022.json'
+import tokenAccounts from '../../fixtures/rpc/getTokenAccountsByOwner.token.json'
 import { createSolanaReader } from './solana-reader.ts'
 
 const WALLET = '7Fq3dGMdXn4LZfh1WnNwmrSQaNt6Fb3JYm1CQKxNpVrB'
@@ -68,14 +69,7 @@ describe('Solana reader: Token accounts', () => {
       expect(body.params[2]).toEqual({ encoding: 'jsonParsed', commitment: 'confirmed' })
       const program = (body.params[1] as { programId: string }).programId
       programs.push(program)
-      const text = readFileSync(
-        new URL(
-          `../../fixtures/rpc/getTokenAccountsByOwner.${program === TOKEN ? 'token' : 'token-2022'}.json`,
-          import.meta.url,
-        ),
-        'utf8',
-      )
-      return new Response(text, { headers: { 'content-type': 'application/json' } })
+      return Response.json(program === TOKEN ? tokenAccounts : token2022Accounts)
     }
     return { fetch, programs }
   }

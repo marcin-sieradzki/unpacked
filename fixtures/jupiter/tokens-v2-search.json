@@ -1,0 +1,165 @@
+[
+  {
+    "id": "So11111111111111111111111111111111111111112",
+    "name": "Wrapped SOL",
+    "symbol": "SOL",
+    "icon": "https://static.datapi.jup.ag/icons/So11111111111111111111111111111111111111112.png",
+    "decimals": 9,
+    "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "isVerified": true,
+    "tags": [
+      "verified",
+      "strict"
+    ],
+    "usdPrice": 156.21,
+    "mcap": 84100000000,
+    "fdv": 84100000000,
+    "updatedAt": "2026-12-14T09:00:00Z"
+  },
+  {
+    "id": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "name": "USD Coin",
+    "symbol": "USDC",
+    "icon": "https://static.datapi.jup.ag/icons/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v.png",
+    "decimals": 6,
+    "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "isVerified": true,
+    "tags": [
+      "verified",
+      "strict"
+    ],
+    "usdPrice": 0.9999,
+    "mcap": 9100000000,
+    "fdv": 9100000000,
+    "updatedAt": "2026-12-14T09:00:00Z"
+  },
+  {
+    "id": "mSoLzYCxHdYgdzU16g5QSh3i5K3z3KZK7ytfqcJm7So",
+    "name": "Marinade staked SOL (mSOL)",
+    "symbol": "mSOL",
+    "icon": "https://static.datapi.jup.ag/icons/mSoLzYCxHdYgdzU16g5QSh3i5K3z3KZK7ytfqcJm7So.png",
+    "decimals": 9,
+    "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "isVerified": true,
+    "tags": [
+      "verified",
+      "strict",
+      "lst"
+    ],
+    "usdPrice": 196.82,
+    "mcap": 610000000,
+    "fdv": 610000000,
+    "updatedAt": "2026-12-14T09:00:00Z"
+  },
+  {
+    "id": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+    "name": "Jupiter",
+    "symbol": "JUP",
+    "icon": "https://static.datapi.jup.ag/icons/JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN.png",
+    "decimals": 6,
+    "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "isVerified": true,
+    "tags": [
+      "verified",
+      "strict"
+    ],
+    "usdPrice": 0.9201,
+    "mcap": 2800000000,
+    "fdv": 2800000000,
+    "updatedAt": "2026-12-14T09:00:00Z"
+  },
+  {
+    "id": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+    "name": "Bonk",
+    "symbol": "Bonk",
+    "icon": "https://static.datapi.jup.ag/icons/DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263.png",
+    "decimals": 5,
+    "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "isVerified": true,
+    "tags": [
+      "verified",
+      "strict"
+    ],
+    "usdPrice": 0.00002211,
+    "mcap": 1700000000,
+    "fdv": 1700000000,
+    "updatedAt": "2026-12-14T09:00:00Z"
+  },
+  {
+    "id": "J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn",
+    "name": "Jito Staked SOL",
+    "symbol": "JitoSOL",
+    "icon": "https://static.datapi.jup.ag/icons/J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn.png",
+    "decimals": 9,
+    "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "isVerified": true,
+    "tags": [
+      "verified",
+      "strict",
+      "lst"
+    ],
+    "usdPrice": 192.44,
+    "mcap": 2300000000,
+    "fdv": 2300000000,
+    "updatedAt": "2026-12-14T09:00:00Z"
+  },
+  {
+    "id": "2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo",
+    "name": "PayPal USD",
+    "symbol": "PYUSD",
+    "icon": "https://static.datapi.jup.ag/icons/2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo.png",
+    "decimals": 6,
+    "tokenProgram": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PE6Ka8sbHw9NA3t",
+    "isVerified": true,
+    "tags": [
+      "verified",
+      "strict"
+    ],
+    "usdPrice": 0.9998,
+    "mcap": 1000000000,
+    "fdv": 1000000000,
+    "updatedAt": "2026-12-14T09:00:00Z"
+  },
+  {
+    "id": "4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R",
+    "name": "Raydium",
+    "symbol": "RAY",
+    "icon": "https://static.datapi.jup.ag/icons/4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R.png",
+    "decimals": 6,
+    "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "isVerified": true,
+    "tags": [
+      "verified",
+      "strict"
+    ],
+    "usdPrice": 1.62,
+    "mcap": 430000000,
+    "fdv": 430000000,
+    "updatedAt": "2026-12-14T09:00:00Z"
+  },
+  {
+    "id": "FzfFp66VRPsQe88NVYH6sW92KyAPhUZBXWr41puLYbfg",
+    "name": "USD Coin",
+    "symbol": "USDC",
+    "icon": "https://static.datapi.jup.ag/icons/FzfFp66VRPsQe88NVYH6sW92KyAPhUZBXWr41puLYbfg.png",
+    "decimals": 6,
+    "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "isVerified": false,
+    "tags": [],
+    "usdPrice": 1,
+    "mcap": 2500000000,
+    "fdv": 2500000000,
+    "updatedAt": "2026-12-14T09:00:00Z"
+  },
+  {
+    "id": "A2mRG6Qq4h9FAqAiwp4a4SR6r2mFXp7eKXevCDD45vVW",
+    "name": "Claim 1000 SOL at sol-drop.xyz",
+    "symbol": "GIFT",
+    "icon": "https://static.datapi.jup.ag/icons/A2mRG6Qq4h9FAqAiwp4a4SR6r2mFXp7eKXevCDD45vVW.png",
+    "decimals": 9,
+    "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "isVerified": false,
+    "tags": [],
+    "updatedAt": "2026-12-14T09:00:00Z"
+  }
+]

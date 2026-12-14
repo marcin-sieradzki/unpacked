@@ -8,11 +8,20 @@ const capture = (name: string) =>
     result: unknown
   }
 
-type Call = { id?: unknown; method: string }
+type Call = { id?: unknown; method: string; params?: unknown[] }
+
+const TOKEN_2022 = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PE6Ka8sbHw9NA3t'
+
+/** The Capture's name: the method, and for Token accounts the program too. */
+function captureName(call: Call): string {
+  if (call.method !== 'getTokenAccountsByOwner') return call.method
+  const filter = call.params?.[1] as { programId?: string } | undefined
+  return `${call.method}.${filter?.programId === TOKEN_2022 ? 'token-2022' : 'token'}`
+}
 
 function answer(call: Call) {
   try {
-    return { jsonrpc: '2.0', id: call.id, result: capture(call.method).result }
+    return { jsonrpc: '2.0', id: call.id, result: capture(captureName(call)).result }
   } catch {
     return {
       jsonrpc: '2.0',
@@ -20,6 +29,20 @@ function answer(call: Call) {
       error: { code: -32601, message: 'No Capture for this call' },
     }
   }
+}
+
+/**
+ * Dev only: Jupiter Tokens v2 search answered from the Capture, for a build made with
+ * `VITE_JUPITER_URL=/dev/jupiter` (Jupiter is blocked from the cloud).
+ */
+export function fixtureJupiterSearch(url: string): Response {
+  const asked = new Set(
+    (new URL(url, 'http://localhost').searchParams.get('query') ?? '').split(','),
+  )
+  const tokens = JSON.parse(
+    readFileSync(new URL('../fixtures/jupiter/tokens-v2-search.json', import.meta.url), 'utf8'),
+  ) as { id: string }[]
+  return Response.json(tokens.filter((token) => asked.has(token.id)))
 }
 
 export async function fixtureUpstream(_url: string, init?: RequestInit): Promise<Response> {

@@ -104,12 +104,84 @@ export const wallet = {
   checked: 'checked just now',
   ownTitle: 'What you own',
   ownLead: 'Tap a coin to see what it is and what you can do with it.',
-  sol: {
-    name: 'SOL',
-    what: "Solana's own money. Every action pays a tiny fee in it.",
-    feel: 'Moves with crypto',
-  },
 }
 
 /** The short form of an address, as 7Fq3…pVrB. */
 export const shortAddress = (address: string) => `${address.slice(0, 4)}…${address.slice(-4)}`
+
+/** Steadiness in words; never colour alone (ADR 0012). */
+export const steadiness = {
+  steady: 'Steady',
+  'moves-with-crypto': 'Moves with crypto',
+  jumpy: 'Jumpy',
+  'very-jumpy': 'Very jumpy',
+  'not-verified': 'Not verified',
+  'cant-check': "Can't check right now",
+} as const
+
+/** Words for a token outside the Token guide, by its category (ADR 0003). */
+export const category = {
+  stablecoin: (symbol: string) => ({
+    what: `${symbol} is a digital dollar, meant to always be worth $1.`,
+    more: 'A company holds money or bonds to back every coin, so its price stays near $1 while the rest of crypto moves. How safe it is depends on that company.',
+    tips: ['Send it like a bank transfer'],
+  }),
+  liquidStaking: () => ({
+    what: 'Staked SOL. It slowly grows by a few percent a year.',
+    more: 'You, or an app for you, gave SOL to a staking app, which stakes it with the computers that run Solana. In return you hold this token, which you can usually swap back to SOL at any time.',
+    tips: ['Swap back to SOL any time'],
+  }),
+  verified: (symbol: string) => ({
+    what: `Jupiter checked that this is the real ${symbol}. That does not make it safe.`,
+    more: 'Verified means it is the real token of that name, not that it is a good buy. Unpacked has no words of its own for it yet, so look it up before you buy more.',
+    tips: ['Only keep what you can lose'],
+  }),
+  unverified: () => ({
+    what: 'Nobody has checked this token. Anyone can make one with any name.',
+    more: 'Its name and price can say anything, so Unpacked leaves it out of the total. Strangers send tokens like this as bait: never open a link in its name or try to sell it on a site you don’t know.',
+    tips: ['Ignore it, or hide it in your wallet app'],
+  }),
+  unchecked: () => ({
+    what: "Unpacked can't check this token right now.",
+    more: 'Its name, logo and price come from Jupiter, which did not answer. Try again in a moment.',
+    tips: [],
+  }),
+}
+
+/** The Wallet's total, rounded as "about": $16,480. */
+export function aboutUsd(total: number): string {
+  const step = total < 1_000 ? 1 : total < 100_000 ? 10 : 10 ** (Math.floor(Math.log10(total)) - 2)
+  const rounded = Math.round(total / step) * step
+  return `$${rounded.toLocaleString('en-US', { maximumFractionDigits: 0 })}`
+}
+
+export const summary = {
+  label: 'Summary',
+  empty: 'There is nothing in this wallet right now.',
+  adding: 'Adding up this wallet…',
+  unavailable: (coins: number) =>
+    `Prices are unavailable right now, so this wallet can't be added up. It holds ${coins === 1 ? '1 coin' : `${coins} coins`}.`,
+  lessThanADollar: 'This wallet holds less than $1.',
+  total: (total: number, largest: string, mostly: boolean) =>
+    `This wallet holds about ${aboutUsd(total)}. ${mostly ? `Most of it is in ${largest}.` : `${largest} is its largest part.`}`,
+  steadyTile: 'Steady (dollars)',
+  checkTile: 'Things to check',
+  /** Until Permissions are read. */
+  checkPending: '—',
+  checkPendingLabel: 'Not checked yet',
+  noValue: '—',
+}
+
+export const holdings = {
+  youHave: 'You have',
+  ofWallet: (share: string) => `${share} of this wallet`,
+  notCounted: 'not counted in the total',
+  pricesUnavailable: 'Prices are unavailable right now.',
+  smallTitle: 'Small and unknown tokens',
+  smallWhat: (count: number) =>
+    `${count === 1 ? '1 token' : `${count} tokens`} worth less than a cent, or that nobody has checked.`,
+  smallMore:
+    'Strangers often send tokens like these as bait. Never open a link in their names, and never try to sell them on a site you don’t know. They are not counted in the total.',
+  collectibles: (count: number) =>
+    `Plus ${count === 1 ? '1 collectible' : `${count} collectibles`}: one-of-a-kind tokens, often art. Unpacked counts them but doesn’t list them.`,
+}
